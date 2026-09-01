@@ -1,0 +1,55 @@
+export type Locale = 'ko' | 'en' | 'ja' | 'zh'
+
+export type LocalizedText = Record<Locale, string>
+
+export type Screen = 'welcome' | 'language' | 'survey' | 'results' | 'catalog'
+
+export type SurveyChoice = {
+  id: string
+  label: LocalizedText
+  caption: LocalizedText
+  tags: string[]
+  tone: 'stone' | 'rose' | 'sage' | 'bronze'
+}
+
+export type SurveyStep = {
+  id: 'concern' | 'goal'
+  eyebrow: LocalizedText
+  title: LocalizedText
+  description: LocalizedText
+  choices: SurveyChoice[]
+}
+
+export type TreatmentCategory = 'lifting' | 'skin' | 'contour' | 'body'
+
+export type PricePackage = {
+  label: LocalizedText
+  price: string
+}
+
+export type Treatment = {
+  id: string
+  category: TreatmentCategory
+  name: LocalizedText
+  subtitle: LocalizedText
+  description: LocalizedText
+  benefits: LocalizedText[]
+  candidate: LocalizedText
+  duration: LocalizedText
+  downtime: LocalizedText
+  pain: LocalizedText
+  prices: PricePackage[]
+  tags: string[]
+  order: number
+  image: string
+}
+
+export type Answers = Partial<Record<SurveyStep['id'], string[]>>
+
+export type AppProgress = {
+  version: 1
+  locale: Locale
+  screen: Screen
+  stepIndex: number
+  answers: Answers
+}
