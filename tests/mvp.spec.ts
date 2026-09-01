@@ -1,0 +1,25 @@
+import { expect, test } from '@playwright/test'
+
+for (const viewport of [{ width: 768, height: 1024 }, { width: 834, height: 1194 }, { width: 1180, height: 820 }]) {
+  test(`complete consultation fits ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    await page.getByRole('button', { name: '시작하기' }).click()
+    await page.getByRole('button', { name: '한국어' }).click()
+    await page.getByRole('checkbox', { name: /리프팅/ }).click()
+    await page.getByRole('button', { name: '다음' }).click()
+    await page.getByRole('checkbox', { name: /탄력 개선/ }).click()
+    await page.getByRole('button', { name: '추천 결과 보기' }).click()
+    await expect(page.getByRole('heading', { name: '당신을 위한 추천' })).toBeVisible()
+    await page.getByRole('button', { name: /상세 보기/ }).first().click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await page.getByRole('button', { name: '전체 메뉴 보기' }).click()
+    await expect(page.getByRole('heading', { name: '시술 메뉴' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.screenshot({ path: `test-results/ipad-${viewport.width}x${viewport.height}.png`, fullPage: true })
+    await page.getByRole('button', { name: '처음부터' }).click()
+    await expect(page.getByRole('button', { name: '시작하기' })).toBeVisible()
+  })
+}

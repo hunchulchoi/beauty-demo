@@ -1,0 +1,123 @@
+html,
+body,
+button {
+  font-family: Pretendard, "Hiragino Sans", "Yu Gothic", "PingFang SC", system-ui, sans-serif;
+}
+
+.welcome h1,
+.language-page h1,
+.survey-heading h1,
+.results-heading h1,
+.catalog-heading h1 {
+  font-family: Pretendard, "Hiragino Sans", "Yu Gothic", "PingFang SC", system-ui, sans-serif;
+  line-height: 1.18;
+  letter-spacing: -0.045em;
+}
+
+button,
+.choice-card {
+  touch-action: manipulation;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button:active,
+.choice-card:active {
+  transform: scale(0.98);
+}
+
+.app-header {
+  padding-top: max(20px, env(safe-area-inset-top));
+  padding-right: max(28px, env(safe-area-inset-right));
+  padding-left: max(28px, env(safe-area-inset-left));
+}
+
+.price-row button {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.benefit-chips,
+.answer-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.benefit-chips small,
+.answer-summary span {
+  border-radius: 999px;
+  background: #ebe3da;
+  padding: 6px 10px;
+  color: #695d53;
+  font-size: 11px;
+}
+
+.answer-summary {
+  margin-top: 20px;
+}
+
+.price-row strong small {
+  display: block;
+  margin-bottom: 3px;
+  color: #786b60;
+  font-weight: 500;
+}
+
+@media (min-width: 801px) and (max-width: 1024px) and (orientation: portrait) {
+  .welcome {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome-art {
+    min-height: 36vh;
+  }
+
+  .wordmark.large {
+    margin-bottom: 5vh;
+  }
+
+  .language-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .survey-heading {
+    display: block;
+  }
+
+  .choice-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .choice-card:nth-child(n) {
+    grid-column: span 1;
+  }
+
+  .results-grid,
+  .catalog-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detail {
+    grid-template-columns: 1fr;
+  }
+
+  .detail > img {
+    height: 300px;
+  }
+}
+
+@media (max-height: 850px) and (orientation: landscape) {
+  .survey-actions {
+    position: sticky;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 40;
+    margin: 0 -12px;
+    padding: 10px 12px;
+    border-radius: 999px;
+    background: rgb(242 238 231 / 94%);
+  }
+
+  .choice-card {
+    min-height: 145px;
+  }
+}

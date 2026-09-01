@@ -1,13 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { uiCopy } from './data/content'
-
-function FoundationPreview() {
-  return <main><h1>{uiCopy.welcomeTitle.ko}</h1></main>
-}
+import App from './App'
+import './styles.css'
+import './tablet.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <FoundationPreview />
+    <App />
   </StrictMode>,
 )

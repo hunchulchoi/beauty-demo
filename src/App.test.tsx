@@ -1,0 +1,51 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import App from './App'
+
+describe('consultation journey', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(cleanup)
+
+  it('completes a Korean survey, opens the catalog, and resets', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: '시작하기' }))
+    await user.click(screen.getByRole('button', { name: '한국어' }))
+    await user.click(screen.getByRole('checkbox', { name: /리프팅/ }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    await user.click(screen.getByRole('checkbox', { name: /탄력 개선/ }))
+    await user.click(screen.getByRole('button', { name: '추천 결과 보기' }))
+
+    expect(screen.getByRole('heading', { name: '당신을 위한 추천' })).toBeVisible()
+    expect(screen.getByText('Ultherapy Prime')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '전체 메뉴 보기' }))
+    expect(screen.getByRole('heading', { name: '시술 메뉴' })).toBeVisible()
+    expect(screen.getAllByText('나를 위한 추천').length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('button', { name: '처음부터' }))
+    expect(screen.getByRole('button', { name: '시작하기' })).toBeVisible()
+  })
+
+  it('switches the survey to Japanese and requires a selection', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: '시작하기' }))
+    await user.click(screen.getByRole('button', { name: '日本語' }))
+
+    expect(screen.getByRole('heading', { name: '今日、最も改善したいことは何ですか？' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '次へ' })).toBeDisabled()
+  })
+
+  it('shows all required treatment detail fields', async () => {
+    const user = userEvent.setup()
+    render(<App initialScreen="catalog" />)
+    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
+
+    expect(screen.getByRole('heading', { name: '주요 효과' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: '이런 분께 추천해요' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: '가격 · 패키지' })).toBeVisible()
+  })
+})
