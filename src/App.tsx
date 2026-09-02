@@ -16,6 +16,7 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const [answers, setAnswers] = useState<Answers>(saved?.answers ?? {})
   const [detail, setDetail] = useState<Treatment | null>(null)
   const [category, setCategory] = useState<TreatmentCategory | 'all'>('all')
+  const [languageMenu, setLanguageMenu] = useState(false)
 
   useEffect(() => {
     if (screen !== 'welcome') saveProgress(localStorage, { version: 1, locale, screen, stepIndex, answers })
@@ -38,7 +39,10 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const Header = ({ progress }: { progress?: number }) => <header className="app-header">
     <button className="wordmark" onClick={reset} aria-label="Éclat home"><span>É</span> ÉCLAT</button>
     {progress !== undefined && <div className="progress"><span style={{ transform: `scaleX(${progress / 100})` }}/></div>}
-    <button className="language-chip" onClick={() => setScreen('welcome')}>{locale.toUpperCase()}</button>
+    <div className="header-language">
+      <button className="language-chip" aria-expanded={languageMenu} onClick={() => setLanguageMenu(open => !open)}>{locale.toUpperCase()}</button>
+      {languageMenu && <div className="header-language-menu" role="menu">{locales.map(item => <button key={item.id} role="menuitem" aria-label={item.nativeName} aria-current={locale === item.id ? 'true' : undefined} onClick={() => { setLocale(item.id); setLanguageMenu(false) }}>{item.nativeName}</button>)}</div>}
+    </div>
   </header>
 
   if (screen === 'welcome') return <main className="welcome screen-enter">

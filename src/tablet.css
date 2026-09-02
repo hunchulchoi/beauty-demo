@@ -84,6 +84,43 @@ button:active,
   padding-left: max(28px, env(safe-area-inset-left));
 }
 
+.header-language {
+  position: relative;
+}
+
+.header-language-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 50;
+  display: grid;
+  min-width: 150px;
+  gap: 4px;
+  padding: 7px;
+  border: 1px solid rgb(74 62 51 / 12%);
+  border-radius: 18px;
+  background: rgb(250 247 242 / 96%);
+  box-shadow: 0 18px 50px rgb(60 47 36 / 14%);
+  animation: dialog-enter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.header-language-menu button {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #4f463e;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.header-language-menu button[aria-current="true"] {
+  background: #e9e1d7;
+  color: #241f1a;
+  font-weight: 700;
+}
+
 .price-row button {
   min-width: 48px;
   min-height: 48px;

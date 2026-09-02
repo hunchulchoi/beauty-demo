@@ -50,4 +50,15 @@ describe('consultation journey', () => {
     expect(screen.getByRole('heading', { name: '이런 분께 추천해요' })).toBeVisible()
     expect(screen.getByRole('heading', { name: '가격 · 패키지' })).toBeVisible()
   })
+
+  it('changes language from the header without leaving the current screen', async () => {
+    const user = userEvent.setup()
+    render(<App initialScreen="catalog" />)
+
+    await user.click(screen.getByRole('button', { name: 'KO' }))
+    await user.click(screen.getByRole('menuitem', { name: 'English' }))
+
+    expect(screen.getByRole('heading', { name: 'Treatment menu' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'EN' })).toBeVisible()
+  })
 })
