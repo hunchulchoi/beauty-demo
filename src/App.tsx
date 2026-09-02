@@ -38,8 +38,9 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const reset = () => {
     clearProgress(localStorage); setLocale('ko'); setScreen('welcome'); setStepIndex(0); setAnswers({}); setDetail(null); setCategory('all')
   }
+  const DemoNotice = () => <aside className="demo-notice">{tr(uiCopy.demoNotice, locale)}</aside>
   const Header = ({ progress }: { progress?: number }) => <header className="app-header">
-    <button className="wordmark" onClick={reset} aria-label="Éclat home"><span>É</span> ÉCLAT</button>
+    <div className="brand-navigation"><button className="wordmark" onClick={reset} aria-label="Éclat home"><span>É</span> ÉCLAT</button><a href="/admin">관리자</a></div>
     {progress !== undefined && <div className="progress"><span style={{ transform: `scaleX(${progress / 100})` }}/></div>}
     <div className="header-language">
       <button className="language-chip" aria-expanded={languageMenu} onClick={() => setLanguageMenu(open => !open)}>{locale.toUpperCase()}</button>
@@ -48,14 +49,14 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   </header>
 
   if (screen === 'welcome') return <main className="welcome screen-enter">
-    <section className="welcome-copy"><div className="wordmark large"><span>É</span> ÉCLAT</div><p className="eyebrow">{tr(uiCopy.welcomeEyebrow, locale)}</p>
+    <DemoNotice/><section className="welcome-copy"><div className="welcome-brand"><div className="wordmark large"><span>É</span> ÉCLAT</div><a href="/admin">관리자</a></div><p className="eyebrow">{tr(uiCopy.welcomeEyebrow, locale)}</p>
       <h1>{tr(uiCopy.welcomeTitle, locale)}</h1><p className="lede">{tr(uiCopy.welcomeBody, locale)}</p>
       <div className="welcome-languages" aria-label={tr(uiCopy.languageTitle, locale)}>{locales.map(item => <button key={item.id} aria-label={item.nativeName} aria-pressed={locale === item.id} onClick={() => setLocale(item.id)}>{item.nativeName}</button>)}</div>
       <button className="primary" onClick={() => { setStepIndex(0); setScreen('survey') }}>{tr(uiCopy.start, locale)} <i aria-hidden="true">→</i></button></section>
     <aside className="welcome-art" aria-hidden="true"><div className="orb"/><p>PRIVATE<br/>AESTHETIC<br/>CONSULTATION</p><small>SEOUL · 2026</small></aside>
   </main>
 
-  if (screen === 'language') return <main className="shell screen-enter"><Header/><section className="language-page">
+  if (screen === 'language') return <main className="shell screen-enter"><DemoNotice/><Header/><section className="language-page">
     <p className="eyebrow">WELCOME TO ÉCLAT</p><h1>{tr(uiCopy.languageTitle, locale)}</h1><p className="lede">{tr(uiCopy.languageBody, locale)}</p>
     <div className="language-grid">{locales.map(item => <button key={item.id} aria-label={item.nativeName} onClick={() => { setLocale(item.id); setStepIndex(0); setScreen('survey') }}><small>{item.label}</small><strong>{item.nativeName}</strong><i aria-hidden="true">↗</i></button>)}</div>
     <button className="text-button" onClick={() => setScreen('welcome')}>← {tr(uiCopy.back, locale)}</button>
@@ -64,7 +65,7 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   if (screen === 'survey') {
     const step = surveySteps[stepIndex], selected = answers[step.id] ?? []
     const toggle = (id: string) => setAnswers(old => ({ ...old, [step.id]: selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id] }))
-    return <main className="shell screen-enter"><Header progress={(stepIndex + 1) * 50}/><section className="survey-page">
+    return <main className="shell screen-enter"><DemoNotice/><Header progress={(stepIndex + 1) * 50}/><section className="survey-page">
       <div className="survey-heading"><p className="eyebrow">{tr(step.eyebrow, locale)}</p><h1>{tr(step.title, locale)}</h1><p>{tr(step.description, locale)}</p></div>
       <div className="choice-grid">{step.choices.map((choice, index) => <label className={`choice-card ${choice.tone} ${selected.includes(choice.id) ? 'selected' : ''}`} key={choice.id}>
         <input type="checkbox" checked={selected.includes(choice.id)} onChange={() => toggle(choice.id)} aria-label={`${tr(choice.label, locale)} · ${tr(choice.caption, locale)}`}/><small>0{index + 1}</small><span className="check">✓</span><strong>{tr(choice.label, locale)}</strong><em>{tr(choice.caption, locale)}</em>
@@ -87,14 +88,14 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
     </div>
   </article>
 
-  if (screen === 'results') return <main className="shell screen-enter"><Header/><section className="results-page">
+  if (screen === 'results') return <main className="shell screen-enter"><DemoNotice/><Header/><section className="results-page">
     <div className="results-heading"><p className="eyebrow">{tr(uiCopy.resultsEyebrow, locale)}</p><h1>{tr(uiCopy.resultsTitle, locale)}</h1><p>{tr(uiCopy.resultsBody, locale)}</p><div className="answer-summary">{selectedLabels.map(label => <span key={label}>{label}</span>)}</div></div>
     <div className="results-grid"><Card item={ranked[0]} featured/><div className="side-results">{ranked.slice(1,3).map(item => <Card key={item.id} item={item}/>)}</div></div>
     <div className="result-actions"><button className="secondary" onClick={() => setScreen('survey')}>← {tr(uiCopy.back, locale)}</button><button className="primary" onClick={() => setScreen('catalog')}>{tr(uiCopy.viewCatalog, locale)} <i aria-hidden="true">→</i></button></div>
   </section>{detail && <Detail item={detail} locale={locale} close={() => setDetail(null)}/>}</main>
 
   const shown = category === 'all' ? treatments : treatments.filter(item => item.category === category)
-  return <main className="shell screen-enter"><Header/><section className="catalog-page">
+  return <main className="shell screen-enter"><DemoNotice/><Header/><section className="catalog-page">
     <div className="catalog-heading"><div><p className="eyebrow">{tr(uiCopy.catalogEyebrow, locale)}</p><h1>{tr(uiCopy.catalogTitle, locale)}</h1><p>{tr(uiCopy.catalogBody, locale)}</p></div><button className="secondary" onClick={reset}>{tr(uiCopy.newGuest, locale)}</button></div>
     <nav className="category-tabs">{(['all','lifting','skin','contour','body'] as const).map(value => <button key={value} aria-current={category === value ? 'page' : undefined} onClick={() => setCategory(value)}>{tr(categoryLabels[value], locale)}</button>)}</nav>
     <div className="catalog-grid">{shown.map(item => <Card key={item.id} item={item} personalized={Object.values(answers).some(ids => ids?.length) && recommendedIds.has(item.id)}/>)}</div>

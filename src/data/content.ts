@@ -10,6 +10,7 @@ export const locales = [
 ] as const
 
 export const uiCopy = {
+  demoNotice: text('클라이언트의 이해를 돕기 위한 데모 페이지입니다. 표시된 내용은 가상의 데이터입니다.', 'This is a demonstration page for client review. All displayed content is fictional.', 'クライアント確認用のデモページです。表示内容はすべて架空のデータです。', '本页面仅用于客户演示，所显示内容均为虚构数据。'),
   welcomeEyebrow: text('PRIVATE CONSULTATION', 'PRIVATE CONSULTATION', 'PRIVATE CONSULTATION', 'PRIVATE CONSULTATION'),
   welcomeTitle: text('당신의 아름다움을\n더 섬세하게 바라봅니다', 'A closer look at\nyour natural beauty', 'あなたらしい美しさを\nより繊細に見つめます', '细致看见\n属于您的自然之美'),
   welcomeBody: text('몇 가지 질문을 통해 지금 가장 잘 맞는 시술을 안내해 드립니다.', 'A few thoughtful questions will guide you to treatments suited to you.', 'いくつかの質問から、今のあなたに合う施術をご案内します。', '通过几个简单问题，为您推荐更适合当下状态的项目。'),

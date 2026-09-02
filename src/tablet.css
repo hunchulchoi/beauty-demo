@@ -4,6 +4,62 @@ button {
   font-family: Pretendard, "Hiragino Sans", "Yu Gothic", "PingFang SC", system-ui, sans-serif;
 }
 
+.demo-notice {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  width: 100%;
+  min-height: 34px;
+  padding: max(9px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 9px max(20px, env(safe-area-inset-left));
+  border-bottom: 1px solid rgb(82 67 54 / 10%);
+  background: rgb(226 214 200 / 96%);
+  color: #66584c;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  letter-spacing: -0.015em;
+  backdrop-filter: blur(12px);
+}
+
+.shell {
+  padding-top: 34px;
+}
+
+.welcome {
+  padding-top: max(72px, calc(6vw + 34px));
+}
+
+.brand-navigation,
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand-navigation a,
+.welcome-brand a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid rgb(77 64 52 / 18%);
+  border-radius: 999px;
+  color: #65584c;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.welcome-brand {
+  margin-bottom: 10vh;
+}
+
+.welcome .welcome-brand .wordmark.large {
+  margin-bottom: 0;
+}
+
 @keyframes screen-enter {
   from {
     opacity: 0;
