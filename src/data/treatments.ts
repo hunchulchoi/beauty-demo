@@ -1,4 +1,4 @@
-import type { LocalizedText, Treatment, TreatmentCategory } from '../types'
+import type { LocalizedText, Treatment, TreatmentCategory } from '../types.js'
 
 const t = (ko: string, en: string, ja: string, zh: string): LocalizedText => ({ ko, en, ja, zh })
 const durations: Record<string, LocalizedText> = {

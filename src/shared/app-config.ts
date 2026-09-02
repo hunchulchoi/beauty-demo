@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { surveySteps } from '../data/content'
-import { treatments } from '../data/treatments'
-import type { SurveyStep, Treatment } from '../types'
+import { surveySteps } from '../data/content.js'
+import { treatments } from '../data/treatments.js'
+import type { SurveyStep, Treatment } from '../types.js'
 
 const localizedTextSchema = z.object({
   ko: z.string().trim().min(1),

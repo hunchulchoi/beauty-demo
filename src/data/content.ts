@@ -1,4 +1,4 @@
-import type { LocalizedText, SurveyStep, TreatmentCategory } from '../types'
+import type { LocalizedText, SurveyStep, TreatmentCategory } from '../types.js'
 
 const text = (ko: string, en: string, ja: string, zh: string): LocalizedText => ({ ko, en, ja, zh })
 
