@@ -1,18 +1,25 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer'
 import { defaultAppConfig, parseAppConfig, type AppConfig } from '../src/shared/app-config.js'
+import { parseSelectionSubmission, type SelectionStatistics, type SelectionSubmission, type StatisticsRange } from '../src/shared/selection-analytics.js'
 import { createSessionToken, hashSessionToken, verifyAdminPassword } from './auth.js'
 import { ConfigConflictError } from './config-repository.js'
 import type { AdminSession, StoredConfig } from './types.js'
 
 export type ApiRepository = {
   getPublished(): Promise<StoredConfig | null>
+  getVersion(version: number): Promise<StoredConfig | null>
   getLatestDraft(): Promise<StoredConfig | null>
   saveDraft(config: AppConfig, expectedVersion: number | null): Promise<StoredConfig>
   publish(version: number): Promise<StoredConfig>
   createSession(tokenHash: string, expiresAt: Date): Promise<void>
   getSession(tokenHash: string): Promise<AdminSession | null>
   deleteSession(tokenHash: string): Promise<void>
+}
+
+export type ApiSelectionRepository = {
+  upsert(submission: SelectionSubmission, now: Date): Promise<{ id: string; created: boolean }>
+  getStatistics(range: StatisticsRange, now: Date): Promise<SelectionStatistics>
 }
 
 type ApiDependencies = {
@@ -22,6 +29,7 @@ type ApiDependencies = {
   allowedOrigin: string
   now?: () => Date
   uploadAsset?: (file: Express.Multer.File) => Promise<unknown>
+  selectionRepository: ApiSelectionRepository
 }
 
 const COOKIE_NAME = 'eclat_admin'
@@ -31,9 +39,10 @@ function readCookie(request: Request, name: string): string | null {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null
 }
 
-export function createApi({ repository, adminPassword, sessionSecret, allowedOrigin, now = () => new Date(), uploadAsset }: ApiDependencies) {
+export function createApi({ repository, selectionRepository, adminPassword, sessionSecret, allowedOrigin, now = () => new Date(), uploadAsset }: ApiDependencies) {
   const app = express()
   const failures = new Map<string, { count: number; resetAt: number }>()
+  const selectionRequests = new Map<string, { count: number; resetAt: number }>()
   app.disable('x-powered-by')
   app.use(express.json({ limit: '2mb' }))
 
@@ -66,6 +75,26 @@ export function createApi({ repository, adminPassword, sessionSecret, allowedOri
       : { source: 'default', version: 0, config: defaultAppConfig })
   })
 
+  app.post('/api/public/selections', sameOrigin, async (request, response) => {
+    const key = request.ip ?? 'unknown'
+    const timestamp = now().getTime()
+    const current = selectionRequests.get(key)
+    if (current && current.resetAt > timestamp && current.count >= 60) return response.status(429).json({ error: 'rate_limited' })
+    selectionRequests.set(key, current && current.resetAt > timestamp ? { ...current, count: current.count + 1 } : { count: 1, resetAt: timestamp + 15 * 60_000 })
+    try {
+      const submission = parseSelectionSubmission(request.body)
+      const config = submission.configVersion === 0 ? defaultAppConfig : (await repository.getVersion(submission.configVersion))?.config
+      if (!config) return response.status(400).json({ error: 'invalid_config_version' })
+      const choices = new Map(config.surveySteps.map(step => [step.id, new Set(step.choices.map(choice => choice.id))]))
+      const validAnswers = (['concern', 'goal'] as const).every(step => submission.answers[step].every(id => choices.get(step)?.has(id)))
+      if (!validAnswers || !config.treatments.some(item => item.id === submission.treatmentId)) return response.status(400).json({ error: 'invalid_selection_reference' })
+      const stored = await selectionRepository.upsert(submission, now())
+      return response.status(stored.created ? 201 : 200).json({ id: stored.id })
+    } catch {
+      return response.status(400).json({ error: 'invalid_selection' })
+    }
+  })
+
   app.post('/api/admin/session', sameOrigin, async (request, response) => {
     const key = request.ip ?? 'unknown'
     const current = failures.get(key)
@@ -85,6 +114,12 @@ export function createApi({ repository, adminPassword, sessionSecret, allowedOri
   app.get('/api/admin/config', authenticated, async (_request, response) => {
     const [draft, published] = await Promise.all([repository.getLatestDraft(), repository.getPublished()])
     response.json({ draft, published })
+  })
+
+  app.get('/api/admin/statistics', authenticated, async (request, response) => {
+    const range = request.query.range ?? '30d'
+    if (range !== '7d' && range !== '30d' && range !== 'all') return response.status(400).json({ error: 'invalid_range' })
+    response.json(await selectionRepository.getStatistics(range, now()))
   })
 
   app.put('/api/admin/config', sameOrigin, authenticated, async (request, response) => {

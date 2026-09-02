@@ -39,6 +39,12 @@ export const uiCopy = {
   keyBenefits: text('주요 효과', 'Key benefits', '主な効果', '主要功效'),
   packages: text('가격 · 패키지', 'Prices · Packages', '価格・プラン', '价格与套餐'),
   consultationNote: text('표시 가격은 VAT 포함이며 개인 상태와 상담 결과에 따라 달라질 수 있습니다.', 'Prices include VAT and may vary following consultation.', '表示価格は税込みです。診察内容により変わる場合があります。', '所示价格含税，可能根据面诊结果有所调整。'),
+  selectTreatment: text('이 시술 선택', 'Choose this treatment', 'この施術を選択', '选择此项目'),
+  selectingTreatment: text('선택 저장 중…', 'Saving selection…', '選択を保存中…', '正在保存选择…'),
+  selectedTreatment: text('선택이 저장되었습니다', 'selection has been saved', 'の選択を保存しました', '已保存选择'),
+  replaceSelection: text('기존 선택을 이 시술로 변경할까요?', 'Replace your previous selection with this treatment?', '以前の選択をこの施術に変更しますか？', '要将之前的选择更改为此项目吗？'),
+  selectionFailed: text('선택을 저장하지 못했습니다.', 'Could not save your selection.', '選択を保存できませんでした。', '未能保存选择。'),
+  retry: text('다시 시도', 'Try again', 'もう一度試す', '重试'),
 } as const
 
 export const categoryLabels: Record<TreatmentCategory | 'all', LocalizedText> = {

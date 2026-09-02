@@ -1,11 +1,12 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { defaultAppConfig } from './shared/app-config'
 
 describe('consultation journey', () => {
   beforeEach(() => localStorage.clear())
-  afterEach(cleanup)
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
   it('completes a Korean survey, opens the catalog, and resets', async () => {
     const user = userEvent.setup()
@@ -72,5 +73,43 @@ describe('consultation journey', () => {
     await user.click(screen.getByRole('button', { name: 'English' }))
     expect(screen.getByText('This is a demonstration page for client review. All displayed content is fictional.')).toBeVisible()
     expect(screen.getByRole('link', { name: '관리자' })).toHaveAttribute('href', '/admin')
+  })
+
+  it('stores one anonymous treatment choice with the completed survey', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ source: 'default', version: 0, config: defaultAppConfig }))
+      .mockResolvedValueOnce(new Response(null, { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: '시작하기' }))
+    await user.click(screen.getByRole('checkbox', { name: /리프팅/ }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    await user.click(screen.getByRole('checkbox', { name: /탄력 개선/ }))
+    await user.click(screen.getByRole('button', { name: '추천 결과 보기' }))
+    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
+    await user.click(screen.getByRole('button', { name: '이 시술 선택' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Ultherapy Prime 선택이 저장되었습니다')
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    const payload = JSON.parse(fetchMock.mock.calls[1][1].body)
+    expect(payload.answers).toEqual({ concern: ['lifting'], goal: ['firm'] })
+    expect(payload.treatmentId).toBe('ultherapy-prime')
+    expect(Object.keys(payload).sort()).toEqual(['answers', 'configVersion', 'locale', 'submissionKey', 'treatmentId'])
+  })
+
+  it('offers retry without trapping the customer when selection storage fails', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ source: 'default', version: 0, config: defaultAppConfig }))
+      .mockRejectedValueOnce(new Error('offline'))
+    vi.stubGlobal('fetch', fetchMock)
+    localStorage.setItem('eclat-consultation-v1', JSON.stringify({ version: 1, locale: 'ko', screen: 'results', stepIndex: 1, answers: { concern: ['lifting'], goal: ['firm'] } }))
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
+    await user.click(screen.getByRole('button', { name: '이 시술 선택' }))
+    expect(await screen.findByRole('button', { name: '다시 시도' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '닫기' })).toBeEnabled()
   })
 })

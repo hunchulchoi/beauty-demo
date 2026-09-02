@@ -35,6 +35,11 @@ export class ConfigRepository {
     return result.rows[0] ? stored(result.rows[0]) : null
   }
 
+  async getVersion(version: number): Promise<StoredConfig | null> {
+    const result = await this.db.query<ConfigRow>(`SELECT * FROM eclat.app_config_versions WHERE version = $1 AND status = 'published' LIMIT 1`, [version])
+    return result.rows[0] ? stored(result.rows[0]) : null
+  }
+
   async getLatestDraft(): Promise<StoredConfig | null> {
     const result = await this.db.query<ConfigRow>(`SELECT * FROM eclat.app_config_versions WHERE status = 'draft' ORDER BY version DESC LIMIT 1`)
     return result.rows[0] ? stored(result.rows[0]) : null

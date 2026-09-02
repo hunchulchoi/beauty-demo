@@ -4,8 +4,11 @@ import { localize } from './lib/i18n'
 import { clearProgress, loadProgress, saveProgress } from './lib/persistence'
 import { rankConfiguredTreatments } from './lib/recommend'
 import { loadRuntimeConfig } from './lib/runtime-config'
+import { submitSelection } from './lib/selection-api'
+import { loadSubmissionKey, resetSubmissionKey } from './lib/selection-state'
 import { defaultAppConfig } from './shared/app-config'
 import type { Answers, Locale, LocalizedText, Screen, Treatment, TreatmentCategory } from './types'
+import './selection.css'
 
 const tr = (value: LocalizedText, locale: Locale) => localize(value, locale)
 
@@ -19,9 +22,12 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const [category, setCategory] = useState<TreatmentCategory | 'all'>('all')
   const [languageMenu, setLanguageMenu] = useState(false)
   const [config, setConfig] = useState(defaultAppConfig)
+  const [configVersion, setConfigVersion] = useState(0)
+  const [submissionKey, setSubmissionKey] = useState(() => loadSubmissionKey(localStorage))
+  const [selectedTreatmentId, setSelectedTreatmentId] = useState<string | null>(null)
   const { surveySteps, treatments } = config
 
-  useEffect(() => { void loadRuntimeConfig().then(setConfig) }, [])
+  useEffect(() => { void loadRuntimeConfig().then(runtime => { setConfig(runtime.config); setConfigVersion(runtime.version) }) }, [])
   useEffect(() => {
     if (screen !== 'welcome') saveProgress(localStorage, { version: 1, locale, screen, stepIndex, answers })
   }, [locale, screen, stepIndex, answers])
@@ -36,7 +42,7 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const selectedLabels = surveySteps.flatMap(step => step.choices.filter(choice => answers[step.id]?.includes(choice.id)).map(choice => tr(choice.label, locale)))
   const recommendedIds = new Set(ranked.slice(0, 3).map(item => item.id))
   const reset = () => {
-    clearProgress(localStorage); setLocale('ko'); setScreen('welcome'); setStepIndex(0); setAnswers({}); setDetail(null); setCategory('all')
+    clearProgress(localStorage); setSubmissionKey(resetSubmissionKey(localStorage)); setSelectedTreatmentId(null); setLocale('ko'); setScreen('welcome'); setStepIndex(0); setAnswers({}); setDetail(null); setCategory('all')
   }
   const DemoNotice = () => <aside className="demo-notice">{tr(uiCopy.demoNotice, locale)}</aside>
   const Header = ({ progress }: { progress?: number }) => <header className="app-header">
@@ -92,17 +98,28 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
     <div className="results-heading"><p className="eyebrow">{tr(uiCopy.resultsEyebrow, locale)}</p><h1>{tr(uiCopy.resultsTitle, locale)}</h1><p>{tr(uiCopy.resultsBody, locale)}</p><div className="answer-summary">{selectedLabels.map(label => <span key={label}>{label}</span>)}</div></div>
     <div className="results-grid"><Card item={ranked[0]} featured/><div className="side-results">{ranked.slice(1,3).map(item => <Card key={item.id} item={item}/>)}</div></div>
     <div className="result-actions"><button className="secondary" onClick={() => setScreen('survey')}>← {tr(uiCopy.back, locale)}</button><button className="primary" onClick={() => setScreen('catalog')}>{tr(uiCopy.viewCatalog, locale)} <i aria-hidden="true">→</i></button></div>
-  </section>{detail && <Detail item={detail} locale={locale} close={() => setDetail(null)}/>}</main>
+  </section>{detail && <Detail item={detail} locale={locale} close={() => setDetail(null)} answers={answers} configVersion={configVersion} submissionKey={submissionKey} selectedTreatmentId={selectedTreatmentId} onSelected={setSelectedTreatmentId}/>}</main>
 
   const shown = category === 'all' ? treatments : treatments.filter(item => item.category === category)
   return <main className="shell screen-enter"><DemoNotice/><Header/><section className="catalog-page">
     <div className="catalog-heading"><div><p className="eyebrow">{tr(uiCopy.catalogEyebrow, locale)}</p><h1>{tr(uiCopy.catalogTitle, locale)}</h1><p>{tr(uiCopy.catalogBody, locale)}</p></div><button className="secondary" onClick={reset}>{tr(uiCopy.newGuest, locale)}</button></div>
     <nav className="category-tabs">{(['all','lifting','skin','contour','body'] as const).map(value => <button key={value} aria-current={category === value ? 'page' : undefined} onClick={() => setCategory(value)}>{tr(categoryLabels[value], locale)}</button>)}</nav>
     <div className="catalog-grid">{shown.map(item => <Card key={item.id} item={item} personalized={Object.values(answers).some(ids => ids?.length) && recommendedIds.has(item.id)}/>)}</div>
-  </section>{detail && <Detail item={detail} locale={locale} close={() => setDetail(null)}/>}</main>
+  </section>{detail && <Detail item={detail} locale={locale} close={() => setDetail(null)} answers={answers} configVersion={configVersion} submissionKey={submissionKey} selectedTreatmentId={selectedTreatmentId} onSelected={setSelectedTreatmentId}/>}</main>
 }
 
-function Detail({ item, locale, close }: { item: Treatment, locale: Locale, close: () => void }) {
+function Detail({ item, locale, close, answers, configVersion, submissionKey, selectedTreatmentId, onSelected }: { item: Treatment, locale: Locale, close: () => void, answers: Answers, configVersion: number, submissionKey: string, selectedTreatmentId: string | null, onSelected: (id: string) => void }) {
+  const [selectionStatus, setSelectionStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(selectedTreatmentId === item.id ? 'saved' : 'idle')
+  const completeAnswers = Boolean(answers.concern?.length && answers.goal?.length)
+  const select = async () => {
+    if (!completeAnswers) return
+    if (selectedTreatmentId && selectedTreatmentId !== item.id && !window.confirm(tr(uiCopy.replaceSelection, locale))) return
+    setSelectionStatus('saving')
+    try {
+      await submitSelection({ submissionKey, configVersion, locale, answers: { concern: answers.concern!, goal: answers.goal! }, treatmentId: item.id })
+      onSelected(item.id); setSelectionStatus('saved')
+    } catch { setSelectionStatus('failed') }
+  }
   return <div className="dialog-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}><section className="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title">
     <button className="dialog-close" onClick={close} aria-label={tr(uiCopy.close, locale)}>×</button><img src={item.image} alt=""/><div className="detail-copy"><p className="eyebrow">{tr(categoryLabels[item.category], locale)}</p><h2 id="detail-title">{tr(item.name, locale)}</h2><p className="lede">{tr(item.description, locale)}</p>
       <dl><div><dt>{tr(uiCopy.duration, locale)}</dt><dd>{tr(item.duration, locale)}</dd></div><div><dt>{tr(uiCopy.downtime, locale)}</dt><dd>{tr(item.downtime, locale)}</dd></div><div><dt>{tr(uiCopy.pain, locale)}</dt><dd>{tr(item.pain, locale)}</dd></div></dl>
@@ -112,5 +129,6 @@ function Detail({ item, locale, close }: { item: Treatment, locale: Locale, clos
       <h3>{tr(uiCopy.packages, locale)}</h3>
       {item.prices.map(price => <div className="package" key={price.price}><span>{tr(price.label, locale)}</span><strong>{price.price} <small>KRW</small></strong></div>)}
       <small className="note">{tr(uiCopy.consultationNote, locale)}</small>
+      {completeAnswers && <div className={`selection-action ${selectionStatus}`} role="status">{selectionStatus === 'saved' ? <strong>{tr(item.name, locale)} {tr(uiCopy.selectedTreatment, locale)}</strong> : <>{selectionStatus === 'failed' && <span>{tr(uiCopy.selectionFailed, locale)}</span>}<button className="primary" disabled={selectionStatus === 'saving'} onClick={() => void select()}>{selectionStatus === 'saving' ? tr(uiCopy.selectingTreatment, locale) : tr(selectionStatus === 'failed' ? uiCopy.retry : uiCopy.selectTreatment, locale)}</button></>}</div>}
     </div></section></div>
 }

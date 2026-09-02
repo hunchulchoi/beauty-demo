@@ -1,6 +1,7 @@
 import request from 'supertest'
 import { describe, expect, it, vi } from 'vitest'
 import { defaultAppConfig, type AppConfig } from '../src/shared/app-config'
+import type { SelectionStatistics, SelectionSubmission, StatisticsRange } from '../src/shared/selection-analytics'
 import { ConfigConflictError } from './config-repository'
 import { createApi, type ApiRepository } from './app'
 import type { AdminSession, StoredConfig } from './types'
@@ -11,6 +12,7 @@ class FakeRepository implements ApiRepository {
   session: AdminSession | null = null
 
   async getPublished() { return this.published }
+  async getVersion(version: number) { return this.published?.version === version ? this.published : null }
   async getLatestDraft() { return this.draft }
   async saveDraft(config: AppConfig, expectedVersion: number | null) {
     const current = this.draft?.version ?? this.published?.version ?? null
@@ -28,7 +30,27 @@ class FakeRepository implements ApiRepository {
   async deleteSession() { this.session = null }
 }
 
-function setup(repository = new FakeRepository(), uploadAsset?: Parameters<typeof createApi>[0]['uploadAsset']) {
+const statistics: SelectionStatistics = {
+  total: 1,
+  topTreatment: { id: 'ultherapy-prime', count: 1, percentage: 100 },
+  treatments: [{ id: 'ultherapy-prime', count: 1, percentage: 100 }],
+  choices: { concern: [{ id: 'lifting', count: 1, percentage: 100 }], goal: [{ id: 'firm', count: 1, percentage: 100 }] },
+  combinations: [{ choiceId: 'lifting', treatmentId: 'ultherapy-prime', count: 1 }],
+  timeline: [{ date: '2030-01-01', count: 1 }],
+}
+
+class FakeSelectionRepository {
+  submissions: SelectionSubmission[] = []
+  async upsert(submission: SelectionSubmission) {
+    const created = !this.submissions.some(item => item.submissionKey === submission.submissionKey)
+    const index = this.submissions.findIndex(item => item.submissionKey === submission.submissionKey)
+    if (index < 0) this.submissions.push(submission); else this.submissions[index] = submission
+    return { id: 'selection-1', created }
+  }
+  async getStatistics(_range: StatisticsRange) { return statistics }
+}
+
+function setup(repository = new FakeRepository(), uploadAsset?: Parameters<typeof createApi>[0]['uploadAsset'], selectionRepository = new FakeSelectionRepository()) {
   return {
     repository,
     app: createApi({
@@ -36,9 +58,11 @@ function setup(repository = new FakeRepository(), uploadAsset?: Parameters<typeo
       adminPassword: 'correct-password',
       sessionSecret: 'a-session-secret-at-least-32-characters',
       allowedOrigin: 'https://eclat-demo.devfor.link',
+      selectionRepository,
       now: () => new Date('2030-01-01T00:00:00Z'),
       uploadAsset,
     }),
+    selectionRepository,
   }
 }
 
@@ -96,5 +120,41 @@ describe('configuration API', () => {
     const response = await request(app).post('/api/admin/assets').set('Cookie', cookie).attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
     expect(response.status).toBe(201)
     expect(response.body.publicUrl).toBe('https://s3.example/image.webp')
+  })
+
+  it('stores a valid anonymous choice and updates duplicate submissions', async () => {
+    const { app, selectionRepository } = setup()
+    const body = {
+      submissionKey: '123e4567-e89b-42d3-a456-426614174000', configVersion: 0, locale: 'ko',
+      answers: { concern: ['lifting'], goal: ['firm'] }, treatmentId: 'ultherapy-prime',
+    }
+    const created = await request(app).post('/api/public/selections').set('Origin', 'https://eclat-demo.devfor.link').send(body)
+    const updated = await request(app).post('/api/public/selections').set('Origin', 'https://eclat-demo.devfor.link').send({ ...body, treatmentId: 'thermage-flx' })
+    expect(created.status).toBe(201)
+    expect(updated.status).toBe(200)
+    expect(selectionRepository.submissions).toHaveLength(1)
+  })
+
+  it.each([
+    { configVersion: 999 },
+    { treatmentId: 'missing-treatment' },
+    { answers: { concern: ['missing-choice'], goal: ['firm'] } },
+  ])('rejects references absent from the matching configuration', async override => {
+    const body = {
+      submissionKey: '123e4567-e89b-42d3-a456-426614174000', configVersion: 0, locale: 'ko',
+      answers: { concern: ['lifting'], goal: ['firm'] }, treatmentId: 'ultherapy-prime', ...override,
+    }
+    expect((await request(setup().app).post('/api/public/selections').set('Origin', 'https://eclat-demo.devfor.link').send(body)).status).toBe(400)
+  })
+
+  it('protects aggregate statistics with the admin session', async () => {
+    const { app } = setup()
+    expect((await request(app).get('/api/admin/statistics?range=30d')).status).toBe(401)
+    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
+    const cookie = login.headers['set-cookie'][0].split(';')[0]
+    const response = await request(app).get('/api/admin/statistics?range=30d').set('Cookie', cookie)
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual(statistics)
+    expect((await request(app).get('/api/admin/statistics?range=year').set('Cookie', cookie)).status).toBe(400)
   })
 })

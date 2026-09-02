@@ -27,5 +27,21 @@ export async function migrate(db: QueryAdapter): Promise<void> {
       original_name TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS eclat.consultation_selections (
+      id UUID PRIMARY KEY,
+      submission_key UUID NOT NULL UNIQUE,
+      config_version BIGINT NOT NULL CHECK (config_version >= 0),
+      locale TEXT NOT NULL CHECK (locale IN ('ko', 'en', 'ja', 'zh')),
+      answers JSONB NOT NULL,
+      treatment_id TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS consultation_selections_created_idx
+      ON eclat.consultation_selections (created_at DESC);
+    CREATE INDEX IF NOT EXISTS consultation_selections_treatment_idx
+      ON eclat.consultation_selections (treatment_id);
+    CREATE INDEX IF NOT EXISTS consultation_selections_answers_idx
+      ON eclat.consultation_selections USING GIN (answers);
   `)
 }

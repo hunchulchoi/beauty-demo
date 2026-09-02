@@ -62,3 +62,30 @@ test('screen and cards use a relaxed transition pace', async ({ page }) => {
 
   expect(motion).toEqual({ screen: '0.76s', card: '0.68s' })
 })
+
+test('saves the selected treatment with anonymous survey answers', async ({ page }) => {
+  let submitted: Record<string, unknown> | undefined
+  await page.route('**/api/public/selections', async route => {
+    submitted = await route.request().postDataJSON()
+    await route.fulfill({ status: 201, json: { status: 'created' } })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: '시작하기' }).click()
+  await page.getByRole('checkbox', { name: /리프팅/ }).click()
+  await page.getByRole('button', { name: '다음' }).click()
+  await page.getByRole('checkbox', { name: /탄력 개선/ }).click()
+  await page.getByRole('button', { name: '추천 결과 보기' }).click()
+  await page.getByRole('button', { name: /상세 보기/ }).first().click()
+  await page.getByRole('button', { name: '이 시술 선택' }).click()
+
+  await expect(page.getByText('선택이 저장되었습니다')).toBeVisible()
+  expect(submitted).toMatchObject({
+    configVersion: 0,
+    locale: 'ko',
+    answers: { concern: ['lifting'], goal: ['firm'] },
+  })
+  expect(submitted).toHaveProperty('submissionKey')
+  expect(submitted).toHaveProperty('treatmentId')
+  expect(Object.keys(submitted!)).toHaveLength(5)
+})

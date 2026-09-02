@@ -7,7 +7,7 @@ describe('runtime configuration', () => {
     const managed = structuredClone(defaultAppConfig)
     managed.globalOrder.reverse()
     const fetcher = vi.fn().mockResolvedValue(Response.json({ source: 'database', version: 2, config: managed }))
-    expect((await loadRuntimeConfig(fetcher)).globalOrder).toEqual(managed.globalOrder)
+    expect(await loadRuntimeConfig(fetcher)).toEqual({ config: managed, version: 2 })
   })
 
   it.each([
@@ -15,6 +15,6 @@ describe('runtime configuration', () => {
     ['invalid payload', vi.fn().mockResolvedValue(Response.json({ config: { schemaVersion: 1 } }))],
     ['HTTP failure', vi.fn().mockResolvedValue(new Response(null, { status: 503 }))],
   ])('falls back without blocking on %s', async (_name, fetcher) => {
-    expect(await loadRuntimeConfig(fetcher)).toBe(defaultAppConfig)
+    expect(await loadRuntimeConfig(fetcher)).toEqual({ config: defaultAppConfig, version: 0 })
   })
 })

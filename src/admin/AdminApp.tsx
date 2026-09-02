@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { localize } from '../lib/i18n'
 import { rankConfiguredTreatments } from '../lib/recommend'
 import { defaultAppConfig, type AppConfig } from '../shared/app-config'
-import type { Treatment } from '../types'
+import type { Answers, Treatment } from '../types'
 import { loadAdminConfig, login, publishAdminConfig, saveAdminConfig, uploadTreatmentImage } from './api'
 import { excludeTreatment, moveTreatment, reorderTreatment } from './rule-editor'
+import StatisticsDashboard from './statistics'
 import './admin.css'
 import './upload.css'
 
@@ -22,6 +23,41 @@ function SortableTreatment({ item, index, total, move, exclude, upload }: { item
   </article>
 }
 
+function RecommendationTester({ config, close }: { config: AppConfig; close: () => void }) {
+  const [answers, setAnswers] = useState<Answers>({})
+  const selectedCount = Object.values(answers).reduce((total, ids) => total + (ids?.length ?? 0), 0)
+  const results = rankConfiguredTreatments(answers, config).slice(0, 3)
+  const toggle = (stepId: 'concern' | 'goal', choiceId: string) => setAnswers(current => {
+    const selected = current[stepId] ?? []
+    return { ...current, [stepId]: selected.includes(choiceId) ? selected.filter(id => id !== choiceId) : [...selected, choiceId] }
+  })
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [close])
+
+  return <div className="tester-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close() }}>
+    <section className="recommendation-tester" role="dialog" aria-modal="true" aria-labelledby="tester-title">
+      <header><div><p className="eyebrow">LIVE SIMULATION</p><h2 id="tester-title">추천 테스트</h2><p>현재 화면의 설정으로 고객 선택 조합을 확인합니다.</p></div><button className="tester-close" aria-label="테스트 닫기" onClick={close}>×</button></header>
+      <div className="tester-body">
+        <div className="tester-survey">{config.surveySteps.map((surveyStep, index) => <fieldset key={surveyStep.id}>
+          <legend><span>0{index + 1}</span>{surveyStep.title.ko}</legend>
+          <div className="tester-options">{surveyStep.choices.map(choice => <label key={choice.id}>
+            <input type="checkbox" aria-label={choice.label.ko} checked={(answers[surveyStep.id] ?? []).includes(choice.id)} onChange={() => toggle(surveyStep.id, choice.id)}/>
+            <span><strong>{choice.label.ko}</strong><small>{choice.caption.ko}</small></span>
+          </label>)}</div>
+        </fieldset>)}</div>
+        <aside className="tester-results"><div className="tester-results-heading"><div><p className="eyebrow">RESULT</p><h3>추천 결과</h3></div><span>선택 {selectedCount}개</span></div>
+          {selectedCount === 0 && <p className="tester-hint">왼쪽에서 항목을 선택하면 추천 순위가 계산됩니다.</p>}
+          <div className="tester-result-list">{results.map((item, index) => <article key={item.id} data-testid="test-recommendation"><span>{String(index + 1).padStart(2, '0')}</span><img src={item.image} alt=""/><div><strong>{item.name.ko}</strong><small>{item.subtitle.ko}</small></div></article>)}</div>
+        </aside>
+      </div>
+    </section>
+  </div>
+}
+
 export default function AdminApp() {
   const [authenticated, setAuthenticated] = useState(false)
   const [password, setPassword] = useState('')
@@ -30,6 +66,8 @@ export default function AdminApp() {
   const [stepIndex, setStepIndex] = useState(0)
   const [optionId, setOptionId] = useState(defaultAppConfig.surveySteps[0].choices[0].id)
   const [status, setStatus] = useState('')
+  const [testing, setTesting] = useState(false)
+  const [view, setView] = useState<'settings' | 'statistics'>('settings')
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const step = config.surveySteps[stepIndex]
   const rankedIds = config.recommendations[optionId] ?? []
@@ -75,7 +113,8 @@ export default function AdminApp() {
 
   const preview = rankConfiguredTreatments({ [step.id]: [optionId] }, config).slice(0, 3)
   return <main className="admin-shell">
-    <header className="admin-header"><div><p className="admin-mark">É ÉCLAT</p><span>Configuration Studio</span></div><div className="admin-save"><span role="status">{status}</span><button onClick={save}>초안 저장</button><button className="publish" onClick={publish} disabled={version === null}>게시</button></div></header>
+    <header className="admin-header"><div><p className="admin-mark">É ÉCLAT</p><span>Configuration Studio</span></div><nav className="admin-view-tabs" aria-label="관리자 메뉴"><button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>추천 설정</button><button aria-current={view === 'statistics' ? 'page' : undefined} onClick={() => setView('statistics')}>통계</button></nav>{view === 'settings' && <div className="admin-save"><span role="status">{status}</span><button className="test-config" onClick={() => setTesting(true)}>테스트 해보기</button><button onClick={save}>초안 저장</button><button className="publish" onClick={publish} disabled={version === null}>게시</button></div>}</header>
+    {view === 'statistics' ? <StatisticsDashboard config={config}/> : <>
     <section className="admin-title"><p className="eyebrow">RECOMMENDATION LOGIC</p><h1>추천 설정</h1><p>선택지마다 고객에게 먼저 보여줄 시술 순서를 정하세요.</p></section>
     <nav className="step-tabs" aria-label="설문 단계">{config.surveySteps.map((item, index) => <button key={item.id} aria-current={stepIndex === index ? 'page' : undefined} onClick={() => chooseStep(index)}>{index + 1}단계</button>)}</nav>
     <div className="admin-workspace">
@@ -86,5 +125,6 @@ export default function AdminApp() {
       </section>
       <aside className="preview-panel"><p className="eyebrow">LIVE PREVIEW</p><h2>상위 추천</h2>{preview.map((item, index) => <div key={item.id}><span>0{index + 1}</span><img src={item.image} alt=""/><strong>{localize(item.name, 'ko')}</strong></div>)}</aside>
     </div>
+    {testing && <RecommendationTester config={config} close={() => setTesting(false)}/>}</>}
   </main>
 }

@@ -1,4 +1,5 @@
 import { parseAppConfig, type AppConfig } from '../shared/app-config'
+import type { SelectionStatistics, StatisticsRange } from '../shared/selection-analytics'
 
 export type StoredAdminConfig = { version: number; status: 'draft' | 'published'; config: AppConfig }
 export type AdminConfigResponse = { draft: StoredAdminConfig | null; published: StoredAdminConfig | null }
@@ -32,4 +33,8 @@ export async function uploadTreatmentImage(file: File): Promise<{ publicUrl: str
   const body = new FormData()
   body.append('image', file)
   return json(await fetch('/api/admin/assets', { method: 'POST', body }))
+}
+
+export async function loadStatistics(range: StatisticsRange): Promise<SelectionStatistics> {
+  return json(await fetch(`/api/admin/statistics?range=${range}`))
 }

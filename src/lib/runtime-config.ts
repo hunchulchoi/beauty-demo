@@ -1,12 +1,16 @@
 import { defaultAppConfig, parseAppConfig, type AppConfig } from '../shared/app-config'
 
-export async function loadRuntimeConfig(fetcher: typeof fetch = fetch): Promise<AppConfig> {
+export type RuntimeConfig = { config: AppConfig; version: number }
+
+export async function loadRuntimeConfig(fetcher: typeof fetch = fetch): Promise<RuntimeConfig> {
   try {
     const response = await fetcher('/api/public/config')
-    if (!response.ok) return defaultAppConfig
+    if (!response.ok) return { config: defaultAppConfig, version: 0 }
     const body = await response.json()
-    return parseAppConfig(body.config)
+    const version = Number(body.version)
+    if (!Number.isInteger(version) || version < 0) throw new Error('invalid_config_version')
+    return { config: parseAppConfig(body.config), version }
   } catch {
-    return defaultAppConfig
+    return { config: defaultAppConfig, version: 0 }
   }
 }
