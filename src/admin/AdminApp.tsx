@@ -6,17 +6,18 @@ import { localize } from '../lib/i18n'
 import { rankConfiguredTreatments } from '../lib/recommend'
 import { defaultAppConfig, type AppConfig } from '../shared/app-config'
 import type { Treatment } from '../types'
-import { loadAdminConfig, login, publishAdminConfig, saveAdminConfig } from './api'
+import { loadAdminConfig, login, publishAdminConfig, saveAdminConfig, uploadTreatmentImage } from './api'
 import { excludeTreatment, moveTreatment, reorderTreatment } from './rule-editor'
 import './admin.css'
+import './upload.css'
 
-function SortableTreatment({ item, index, total, move, exclude }: { item: Treatment; index: number; total: number; move: (delta: -1 | 1) => void; exclude: () => void }) {
+function SortableTreatment({ item, index, total, move, exclude, upload }: { item: Treatment; index: number; total: number; move: (delta: -1 | 1) => void; exclude: () => void; upload: (file: File) => void }) {
   const sortable = useSortable({ id: item.id })
   const style = { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }
   return <article ref={sortable.setNodeRef} style={style} className="admin-treatment" data-testid="ranked-treatment">
     <button className="drag-handle" aria-label={`${item.name.ko} 드래그`} {...sortable.attributes} {...sortable.listeners}>⠿</button>
     <span className="rank">{String(index + 1).padStart(2, '0')}</span>
-    <img src={item.image} alt=""/><div><strong>{item.name.ko}</strong><small>{item.category}</small></div>
+    <img src={item.image} alt=""/><div><strong>{item.name.ko}</strong><small>{item.category}</small><label className="image-upload">이미지 변경<input aria-label={`${item.name.ko} 이미지 변경`} type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files?.[0]; if (file) upload(file) }}/></label></div>
     <div className="rank-actions"><button aria-label="위로 이동" disabled={index === 0} onClick={() => move(-1)}>↑</button><button aria-label="아래로 이동" disabled={index === total - 1} onClick={() => move(1)}>↓</button><button aria-label="추천에서 제외" onClick={exclude}>×</button></div>
   </article>
 }
@@ -61,6 +62,14 @@ export default function AdminApp() {
     setStatus('게시 중…')
     try { const stored = await publishAdminConfig(version); setStatus(`v${stored.version} 게시됨`) } catch { setStatus('게시하지 못했습니다.') }
   }
+  const upload = async (treatmentId: string, file: File) => {
+    setStatus('이미지 업로드 중…')
+    try {
+      const asset = await uploadTreatmentImage(file)
+      setConfig(current => ({ ...current, treatments: current.treatments.map(item => item.id === treatmentId ? { ...item, image: asset.publicUrl } : item) }))
+      setStatus('이미지 업로드됨 · 초안을 저장해 주세요')
+    } catch { setStatus('이미지를 업로드하지 못했습니다.') }
+  }
 
   if (!authenticated) return <main className="admin-login"><form onSubmit={submitLogin}><p className="admin-mark">É ÉCLAT</p><p className="eyebrow">PRIVATE ADMIN</p><h1>관리자 로그인</h1><label>관리자 비밀번호<input aria-label="관리자 비밀번호" type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password"/></label><button type="submit">로그인</button>{status && <p role="status">{status}</p>}</form></main>
 
@@ -72,7 +81,7 @@ export default function AdminApp() {
     <div className="admin-workspace">
       <aside className="option-list"><h2>{step.title.ko}</h2>{step.choices.map(choice => <button key={choice.id} aria-label={choice.label.ko} aria-current={choice.id === optionId ? 'true' : undefined} onClick={() => setOptionId(choice.id)}><strong>{choice.label.ko}</strong><small>{choice.caption.ko}</small></button>)}</aside>
       <section className="ranking-panel"><div className="panel-heading"><div><p className="eyebrow">PRIORITY</p><h2>{step.choices.find(choice => choice.id === optionId)?.label.ko} 추천 순서</h2></div><span>끌어서 순서 변경</span></div>
-        <DndContext sensors={sensors} onDragEnd={onDragEnd}><SortableContext items={rankedIds} strategy={verticalListSortingStrategy}><div className="ranking-list">{ranked.map((item, index) => <SortableTreatment key={item.id} item={item} index={index} total={ranked.length} move={delta => updateRules(moveTreatment(config.recommendations, optionId, item.id, delta))} exclude={() => updateRules(excludeTreatment(config.recommendations, optionId, item.id))}/>)}</div></SortableContext></DndContext>
+        <DndContext sensors={sensors} onDragEnd={onDragEnd}><SortableContext items={rankedIds} strategy={verticalListSortingStrategy}><div className="ranking-list">{ranked.map((item, index) => <SortableTreatment key={item.id} item={item} index={index} total={ranked.length} move={delta => updateRules(moveTreatment(config.recommendations, optionId, item.id, delta))} exclude={() => updateRules(excludeTreatment(config.recommendations, optionId, item.id))} upload={file => void upload(item.id, file)}/>)}</div></SortableContext></DndContext>
         {unassigned.length > 0 && <div className="unassigned"><h3>추천 제외</h3>{unassigned.map(item => <button key={item.id} onClick={() => updateRules({ ...config.recommendations, [optionId]: [...rankedIds, item.id] })}>+ {item.name.ko}</button>)}</div>}
       </section>
       <aside className="preview-panel"><p className="eyebrow">LIVE PREVIEW</p><h2>상위 추천</h2>{preview.map((item, index) => <div key={item.id}><span>0{index + 1}</span><img src={item.image} alt=""/><strong>{localize(item.name, 'ko')}</strong></div>)}</aside>

@@ -45,4 +45,22 @@ describe('AdminApp', () => {
     expect(savedBody.expectedVersion).toBe(2)
     expect(savedBody.config.recommendations.lifting[0]).not.toBe(defaultAppConfig.recommendations.lifting[0])
   })
+
+  it('uploads a treatment image and saves its MinIO URL', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
+      .mockResolvedValueOnce(Response.json({ publicUrl: 'https://s3.example/eclat/new.webp' }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ version: 3, status: 'draft', config: defaultAppConfig }))
+    const user = userEvent.setup()
+    render(<AdminApp />)
+    await user.type(screen.getByLabelText('관리자 비밀번호'), 'correct-password')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    await screen.findByRole('heading', { name: '추천 설정' })
+
+    await user.upload(screen.getByLabelText('Ultherapy Prime 이미지 변경'), new File(['image'], 'new.webp', { type: 'image/webp' }))
+    await user.click(screen.getByRole('button', { name: '초안 저장' }))
+    const savedBody = JSON.parse(fetchMock.mock.calls[3][1].body)
+    expect(savedBody.config.treatments.find((item: { id: string }) => item.id === 'ultherapy-prime').image).toBe('https://s3.example/eclat/new.webp')
+  })
 })

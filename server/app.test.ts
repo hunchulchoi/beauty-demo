@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defaultAppConfig, type AppConfig } from '../src/shared/app-config'
 import { ConfigConflictError } from './config-repository'
 import { createApi, type ApiRepository } from './app'
@@ -28,7 +28,7 @@ class FakeRepository implements ApiRepository {
   async deleteSession() { this.session = null }
 }
 
-function setup(repository = new FakeRepository()) {
+function setup(repository = new FakeRepository(), uploadAsset?: Parameters<typeof createApi>[0]['uploadAsset']) {
   return {
     repository,
     app: createApi({
@@ -37,6 +37,7 @@ function setup(repository = new FakeRepository()) {
       sessionSecret: 'a-session-secret-at-least-32-characters',
       allowedOrigin: 'https://eclat-demo.devfor.link',
       now: () => new Date('2030-01-01T00:00:00Z'),
+      uploadAsset,
     }),
   }
 }
@@ -84,5 +85,16 @@ describe('configuration API', () => {
     const cookie = login.headers['set-cookie'][0].split(';')[0]
     expect((await agent.put('/api/admin/config').set('Cookie', cookie).send({ config: defaultAppConfig, expectedVersion: 1 })).status).toBe(409)
     expect((await agent.put('/api/admin/config').set('Cookie', cookie).set('Origin', 'https://evil.example').send({ config: defaultAppConfig, expectedVersion: 2 })).status).toBe(403)
+  })
+
+  it('protects image uploads and returns persisted asset metadata', async () => {
+    const uploadAsset = vi.fn().mockResolvedValue({ id: 'asset-1', publicUrl: 'https://s3.example/image.webp' })
+    const { app } = setup(new FakeRepository(), uploadAsset)
+    expect((await request(app).post('/api/admin/assets').attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })).status).toBe(401)
+    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
+    const cookie = login.headers['set-cookie'][0].split(';')[0]
+    const response = await request(app).post('/api/admin/assets').set('Cookie', cookie).attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
+    expect(response.status).toBe(201)
+    expect(response.body.publicUrl).toBe('https://s3.example/image.webp')
   })
 })

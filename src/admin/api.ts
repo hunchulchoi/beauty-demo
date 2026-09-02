@@ -27,3 +27,9 @@ export async function saveAdminConfig(config: AppConfig, expectedVersion: number
 export async function publishAdminConfig(version: number): Promise<StoredAdminConfig> {
   return json(await fetch('/api/admin/config/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version }) }))
 }
+
+export async function uploadTreatmentImage(file: File): Promise<{ publicUrl: string }> {
+  const body = new FormData()
+  body.append('image', file)
+  return json(await fetch('/api/admin/assets', { method: 'POST', body }))
+}

@@ -1,4 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
+import multer from 'multer'
 import { defaultAppConfig, parseAppConfig, type AppConfig } from '../src/shared/app-config.js'
 import { createSessionToken, hashSessionToken, verifyAdminPassword } from './auth.js'
 import { ConfigConflictError } from './config-repository.js'
@@ -20,6 +21,7 @@ type ApiDependencies = {
   sessionSecret: string
   allowedOrigin: string
   now?: () => Date
+  uploadAsset?: (file: Express.Multer.File) => Promise<unknown>
 }
 
 const COOKIE_NAME = 'eclat_admin'
@@ -29,12 +31,17 @@ function readCookie(request: Request, name: string): string | null {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null
 }
 
-export function createApi({ repository, adminPassword, sessionSecret, allowedOrigin, now = () => new Date() }: ApiDependencies) {
+export function createApi({ repository, adminPassword, sessionSecret, allowedOrigin, now = () => new Date(), uploadAsset }: ApiDependencies) {
   const app = express()
   const failures = new Map<string, { count: number; resetAt: number }>()
   app.disable('x-powered-by')
   app.use(express.json({ limit: '2mb' }))
 
+  const originAllowed = (request: Request, response: Response, next: NextFunction) => {
+    const origin = request.headers.origin
+    if (origin && origin !== allowedOrigin) return response.status(403).json({ error: 'origin_rejected' })
+    next()
+  }
   const sameOrigin = (request: Request, response: Response, next: NextFunction) => {
     const origin = request.headers.origin
     if (origin && origin !== allowedOrigin) return response.status(403).json({ error: 'origin_rejected' })
@@ -105,6 +112,14 @@ export function createApi({ repository, adminPassword, sessionSecret, allowedOri
   app.delete('/api/admin/session', sameOrigin, authenticated, async (_request, response) => {
     await repository.deleteSession(response.locals.tokenHash)
     response.clearCookie(COOKIE_NAME, { path: '/' }).status(204).end()
+  })
+
+  const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } })
+  app.post('/api/admin/assets', originAllowed, authenticated, imageUpload.single('image'), async (request, response) => {
+    if (!uploadAsset) return response.status(503).json({ error: 'storage_unavailable' })
+    if (!request.file) return response.status(400).json({ error: 'image_required' })
+    try { response.status(201).json(await uploadAsset(request.file)) }
+    catch (error) { response.status(400).json({ error: error instanceof Error ? error.message : 'upload_failed' }) }
   })
 
   return app

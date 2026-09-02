@@ -1,5 +1,6 @@
 import { parseAppConfig, type AppConfig } from '../src/shared/app-config.js'
 import type { AdminSession, StoredConfig } from './types.js'
+import type { AssetRecord } from './assets.js'
 
 export type QueryResult<T> = { rows: T[]; rowCount: number | null }
 export type QueryAdapter = { query<T = unknown>(text: string, params?: unknown[]): Promise<QueryResult<T>> }
@@ -83,5 +84,12 @@ export class ConfigRepository {
 
   async deleteSession(tokenHash: string): Promise<void> {
     await this.db.query('DELETE FROM eclat.admin_sessions WHERE token_hash = $1', [tokenHash])
+  }
+
+  async saveAsset(asset: AssetRecord): Promise<void> {
+    await this.db.query(
+      'INSERT INTO eclat.assets (id, object_key, public_url, mime_type, byte_size, original_name) VALUES ($1, $2, $3, $4, $5, $6)',
+      [asset.id, asset.objectKey, asset.publicUrl, asset.mimeType, asset.byteSize, asset.originalName],
+    )
   }
 }

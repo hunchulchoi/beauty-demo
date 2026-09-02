@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { categoryLabels, locales, surveySteps, uiCopy } from './data/content'
-import { treatments } from './data/treatments'
+import { categoryLabels, locales, uiCopy } from './data/content'
 import { localize } from './lib/i18n'
 import { clearProgress, loadProgress, saveProgress } from './lib/persistence'
-import { rankTreatments } from './lib/recommend'
+import { rankConfiguredTreatments } from './lib/recommend'
+import { loadRuntimeConfig } from './lib/runtime-config'
+import { defaultAppConfig } from './shared/app-config'
 import type { Answers, Locale, LocalizedText, Screen, Treatment, TreatmentCategory } from './types'
 
 const tr = (value: LocalizedText, locale: Locale) => localize(value, locale)
@@ -17,7 +18,10 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const [detail, setDetail] = useState<Treatment | null>(null)
   const [category, setCategory] = useState<TreatmentCategory | 'all'>('all')
   const [languageMenu, setLanguageMenu] = useState(false)
+  const [config, setConfig] = useState(defaultAppConfig)
+  const { surveySteps, treatments } = config
 
+  useEffect(() => { void loadRuntimeConfig().then(setConfig) }, [])
   useEffect(() => {
     if (screen !== 'welcome') saveProgress(localStorage, { version: 1, locale, screen, stepIndex, answers })
   }, [locale, screen, stepIndex, answers])
@@ -28,9 +32,7 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
     return () => window.removeEventListener('keydown', close)
   }, [detail])
 
-  const tags = useMemo(() => surveySteps.flatMap(step => step.choices
-    .filter(choice => answers[step.id]?.includes(choice.id)).flatMap(choice => choice.tags)), [answers])
-  const ranked = useMemo(() => rankTreatments(treatments, tags), [tags])
+  const ranked = useMemo(() => rankConfiguredTreatments(answers, config), [answers, config])
   const selectedLabels = surveySteps.flatMap(step => step.choices.filter(choice => answers[step.id]?.includes(choice.id)).map(choice => tr(choice.label, locale)))
   const recommendedIds = new Set(ranked.slice(0, 3).map(item => item.id))
   const reset = () => {
@@ -95,7 +97,7 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   return <main className="shell screen-enter"><Header/><section className="catalog-page">
     <div className="catalog-heading"><div><p className="eyebrow">{tr(uiCopy.catalogEyebrow, locale)}</p><h1>{tr(uiCopy.catalogTitle, locale)}</h1><p>{tr(uiCopy.catalogBody, locale)}</p></div><button className="secondary" onClick={reset}>{tr(uiCopy.newGuest, locale)}</button></div>
     <nav className="category-tabs">{(['all','lifting','skin','contour','body'] as const).map(value => <button key={value} aria-current={category === value ? 'page' : undefined} onClick={() => setCategory(value)}>{tr(categoryLabels[value], locale)}</button>)}</nav>
-    <div className="catalog-grid">{shown.map(item => <Card key={item.id} item={item} personalized={tags.length > 0 && recommendedIds.has(item.id)}/>)}</div>
+    <div className="catalog-grid">{shown.map(item => <Card key={item.id} item={item} personalized={Object.values(answers).some(ids => ids?.length) && recommendedIds.has(item.id)}/>)}</div>
   </section>{detail && <Detail item={detail} locale={locale} close={() => setDetail(null)}/>}</main>
 }
 
