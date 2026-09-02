@@ -49,3 +49,16 @@ test('treatment detail rises from the bottom', async ({ page }) => {
   expect(motion.duration).toBe('0.7s')
   expect(motion.centerOffset).toBeLessThan(2)
 })
+
+test('screen and cards use a relaxed transition pace', async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1194 })
+  await page.goto('/')
+  await page.getByRole('button', { name: '시작하기' }).click()
+
+  const motion = await page.evaluate(() => ({
+    screen: getComputedStyle(document.querySelector('.screen-enter')!).animationDuration,
+    card: getComputedStyle(document.querySelector('.choice-card')!).animationDuration,
+  }))
+
+  expect(motion).toEqual({ screen: '0.76s', card: '0.68s' })
+})

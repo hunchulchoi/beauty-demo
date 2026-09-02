@@ -43,7 +43,7 @@ button {
 }
 
 .screen-enter {
-  animation: screen-enter 560ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: screen-enter 760ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .detail {
@@ -58,7 +58,7 @@ button {
 .screen-enter .choice-card,
 .screen-enter .treatment-card,
 .screen-enter .language-grid button {
-  animation: card-enter 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: card-enter 680ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 @keyframes card-enter {
