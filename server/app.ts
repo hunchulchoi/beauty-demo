@@ -1,0 +1,111 @@
+import express, { type NextFunction, type Request, type Response } from 'express'
+import { defaultAppConfig, parseAppConfig, type AppConfig } from '../src/shared/app-config.js'
+import { createSessionToken, hashSessionToken, verifyAdminPassword } from './auth.js'
+import { ConfigConflictError } from './config-repository.js'
+import type { AdminSession, StoredConfig } from './types.js'
+
+export type ApiRepository = {
+  getPublished(): Promise<StoredConfig | null>
+  getLatestDraft(): Promise<StoredConfig | null>
+  saveDraft(config: AppConfig, expectedVersion: number | null): Promise<StoredConfig>
+  publish(version: number): Promise<StoredConfig>
+  createSession(tokenHash: string, expiresAt: Date): Promise<void>
+  getSession(tokenHash: string): Promise<AdminSession | null>
+  deleteSession(tokenHash: string): Promise<void>
+}
+
+type ApiDependencies = {
+  repository: ApiRepository
+  adminPassword: string
+  sessionSecret: string
+  allowedOrigin: string
+  now?: () => Date
+}
+
+const COOKIE_NAME = 'eclat_admin'
+
+function readCookie(request: Request, name: string): string | null {
+  const match = request.headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith(`${name}=`))
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : null
+}
+
+export function createApi({ repository, adminPassword, sessionSecret, allowedOrigin, now = () => new Date() }: ApiDependencies) {
+  const app = express()
+  const failures = new Map<string, { count: number; resetAt: number }>()
+  app.disable('x-powered-by')
+  app.use(express.json({ limit: '2mb' }))
+
+  const sameOrigin = (request: Request, response: Response, next: NextFunction) => {
+    const origin = request.headers.origin
+    if (origin && origin !== allowedOrigin) return response.status(403).json({ error: 'origin_rejected' })
+    if (!request.is('application/json') && request.method !== 'DELETE') return response.status(415).json({ error: 'json_required' })
+    next()
+  }
+
+  const authenticated = async (request: Request, response: Response, next: NextFunction) => {
+    const token = readCookie(request, COOKIE_NAME)
+    if (!token) return response.status(401).json({ error: 'unauthorized' })
+    const session = await repository.getSession(hashSessionToken(token, sessionSecret))
+    if (!session) return response.status(401).json({ error: 'unauthorized' })
+    response.locals.tokenHash = session.tokenHash
+    next()
+  }
+
+  app.get('/api/health', (_request, response) => response.json({ ok: true }))
+  app.get('/api/public/config', async (_request, response) => {
+    const published = await repository.getPublished()
+    response.json(published
+      ? { source: 'database', version: published.version, config: published.config }
+      : { source: 'default', version: 0, config: defaultAppConfig })
+  })
+
+  app.post('/api/admin/session', sameOrigin, async (request, response) => {
+    const key = request.ip ?? 'unknown'
+    const current = failures.get(key)
+    const timestamp = now().getTime()
+    if (current && current.resetAt > timestamp && current.count >= 5) return response.status(429).json({ error: 'rate_limited' })
+    if (typeof request.body?.password !== 'string' || !verifyAdminPassword(request.body.password, adminPassword)) {
+      failures.set(key, current && current.resetAt > timestamp ? { ...current, count: current.count + 1 } : { count: 1, resetAt: timestamp + 15 * 60_000 })
+      return response.status(401).json({ error: 'invalid_credentials' })
+    }
+    failures.delete(key)
+    const token = createSessionToken()
+    const expiresAt = new Date(timestamp + 8 * 60 * 60_000)
+    await repository.createSession(hashSessionToken(token, sessionSecret), expiresAt)
+    response.cookie(COOKIE_NAME, token, { httpOnly: true, secure: true, sameSite: 'strict', expires: expiresAt, path: '/' }).status(204).end()
+  })
+
+  app.get('/api/admin/config', authenticated, async (_request, response) => {
+    const [draft, published] = await Promise.all([repository.getLatestDraft(), repository.getPublished()])
+    response.json({ draft, published })
+  })
+
+  app.put('/api/admin/config', sameOrigin, authenticated, async (request, response) => {
+    try {
+      const config = parseAppConfig(request.body?.config)
+      const expectedVersion = request.body?.expectedVersion
+      if (expectedVersion !== null && !Number.isInteger(expectedVersion)) return response.status(400).json({ error: 'invalid_version' })
+      response.json(await repository.saveDraft(config, expectedVersion))
+    } catch (error) {
+      if (error instanceof ConfigConflictError) return response.status(409).json({ error: 'version_conflict' })
+      response.status(400).json({ error: 'invalid_config' })
+    }
+  })
+
+  app.post('/api/admin/config/publish', sameOrigin, authenticated, async (request, response) => {
+    try {
+      if (!Number.isInteger(request.body?.version)) return response.status(400).json({ error: 'invalid_version' })
+      response.json(await repository.publish(request.body.version))
+    } catch (error) {
+      if (error instanceof ConfigConflictError) return response.status(409).json({ error: 'version_conflict' })
+      throw error
+    }
+  })
+
+  app.delete('/api/admin/session', sameOrigin, authenticated, async (_request, response) => {
+    await repository.deleteSession(response.locals.tokenHash)
+    response.clearCookie(COOKIE_NAME, { path: '/' }).status(204).end()
+  })
+
+  return app
+}
