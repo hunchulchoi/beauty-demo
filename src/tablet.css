@@ -56,6 +56,28 @@ button:active,
   margin-top: 20px;
 }
 
+.welcome-languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 24px 0 18px;
+}
+
+.welcome-languages button {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #cfc4b8;
+  border-radius: 999px;
+  background: transparent;
+  color: #554b43;
+}
+
+.welcome-languages button[aria-pressed="true"] {
+  border-color: #2b251f;
+  background: #2b251f;
+  color: #fff;
+}
+
 .price-row strong small {
   display: block;
   margin-bottom: 3px;

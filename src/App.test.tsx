@@ -11,8 +11,9 @@ describe('consultation journey', () => {
     const user = userEvent.setup()
     render(<App />)
 
+    expect(screen.getByRole('button', { name: '한국어' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'English' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: '시작하기' }))
-    await user.click(screen.getByRole('button', { name: '한국어' }))
     await user.click(screen.getByRole('checkbox', { name: /리프팅/ }))
     await user.click(screen.getByRole('button', { name: '다음' }))
     await user.click(screen.getByRole('checkbox', { name: /탄력 개선/ }))
@@ -32,8 +33,9 @@ describe('consultation journey', () => {
   it('switches the survey to Japanese and requires a selection', async () => {
     const user = userEvent.setup()
     render(<App />)
-    await user.click(screen.getByRole('button', { name: '시작하기' }))
     await user.click(screen.getByRole('button', { name: '日本語' }))
+    expect(screen.getByRole('button', { name: '相談を始める' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '相談を始める' }))
 
     expect(screen.getByRole('heading', { name: '今日、最も改善したいことは何ですか？' })).toBeVisible()
     expect(screen.getByRole('button', { name: '次へ' })).toBeDisabled()

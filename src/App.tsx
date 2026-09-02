@@ -38,13 +38,14 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const Header = ({ progress }: { progress?: number }) => <header className="app-header">
     <button className="wordmark" onClick={reset} aria-label="Éclat home"><span>É</span> ÉCLAT</button>
     {progress !== undefined && <div className="progress"><span style={{ transform: `scaleX(${progress / 100})` }}/></div>}
-    <button className="language-chip" onClick={() => setScreen('language')}>{locale.toUpperCase()}</button>
+    <button className="language-chip" onClick={() => setScreen('welcome')}>{locale.toUpperCase()}</button>
   </header>
 
   if (screen === 'welcome') return <main className="welcome screen-enter">
     <section className="welcome-copy"><div className="wordmark large"><span>É</span> ÉCLAT</div><p className="eyebrow">{tr(uiCopy.welcomeEyebrow, locale)}</p>
       <h1>{tr(uiCopy.welcomeTitle, locale)}</h1><p className="lede">{tr(uiCopy.welcomeBody, locale)}</p>
-      <button className="primary" onClick={() => setScreen('language')}>{tr(uiCopy.start, locale)} <i aria-hidden="true">→</i></button></section>
+      <div className="welcome-languages" aria-label={tr(uiCopy.languageTitle, locale)}>{locales.map(item => <button key={item.id} aria-label={item.nativeName} aria-pressed={locale === item.id} onClick={() => setLocale(item.id)}>{item.nativeName}</button>)}</div>
+      <button className="primary" onClick={() => { setStepIndex(0); setScreen('survey') }}>{tr(uiCopy.start, locale)} <i aria-hidden="true">→</i></button></section>
     <aside className="welcome-art" aria-hidden="true"><div className="orb"/><p>PRIVATE<br/>AESTHETIC<br/>CONSULTATION</p><small>SEOUL · 2026</small></aside>
   </main>
 

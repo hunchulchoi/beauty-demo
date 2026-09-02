@@ -6,14 +6,14 @@ export const locales = [
   { id: 'ko', nativeName: '한국어', label: 'Korean' },
   { id: 'en', nativeName: 'English', label: 'English' },
   { id: 'ja', nativeName: '日本語', label: 'Japanese' },
-  { id: 'zh', nativeName: '中文', label: 'Chinese' },
+  { id: 'zh', nativeName: '简体中文', label: 'Chinese' },
 ] as const
 
 export const uiCopy = {
   welcomeEyebrow: text('PRIVATE CONSULTATION', 'PRIVATE CONSULTATION', 'PRIVATE CONSULTATION', 'PRIVATE CONSULTATION'),
   welcomeTitle: text('당신의 아름다움을\n더 섬세하게 바라봅니다', 'A closer look at\nyour natural beauty', 'あなたらしい美しさを\nより繊細に見つめます', '细致看见\n属于您的自然之美'),
   welcomeBody: text('몇 가지 질문을 통해 지금 가장 잘 맞는 시술을 안내해 드립니다.', 'A few thoughtful questions will guide you to treatments suited to you.', 'いくつかの質問から、今のあなたに合う施術をご案内します。', '通过几个简单问题，为您推荐更适合当下状态的项目。'),
-  start: text('시작하기', 'Begin consultation', 'はじめる', '开始咨询'),
+  start: text('시작하기', 'Begin consultation', '相談を始める', '开始咨询'),
   languageTitle: text('편한 언어를 선택해 주세요', 'Choose your preferred language', 'ご希望の言語をお選びください', '请选择您习惯的语言'),
   languageBody: text('선택한 언어로 모든 상담과 메뉴가 제공됩니다.', 'Your consultation and menu will be shown in this language.', '選択した言語ですべてのご案内を表示します。', '咨询与项目菜单将使用您选择的语言。'),
   back: text('이전', 'Back', '戻る', '返回'),

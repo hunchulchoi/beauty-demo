@@ -5,7 +5,6 @@ for (const viewport of [{ width: 768, height: 1024 }, { width: 834, height: 1194
     await page.setViewportSize(viewport)
     await page.goto('/')
     await page.getByRole('button', { name: '시작하기' }).click()
-    await page.getByRole('button', { name: '한국어' }).click()
     await page.getByRole('checkbox', { name: /리프팅/ }).click()
     await page.getByRole('button', { name: '다음' }).click()
     await page.getByRole('checkbox', { name: /탄력 개선/ }).click()
