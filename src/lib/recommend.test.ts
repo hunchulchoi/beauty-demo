@@ -23,4 +23,8 @@ describe('rankTreatments', () => {
     expect(skinBotox.downtime.zh).toBe('皮丘 1–2天')
     expect(inmode.subtitle.zh).not.toContain('容量')
   })
+
+  it('uses curated local imagery instead of random remote photos', () => {
+    expect(treatments.every(({ category, image }) => image === `/assets/treatments/${category}.webp`)).toBe(true)
+  })
 })
