@@ -33,11 +33,19 @@ test('treatment detail rises from the bottom', async ({ page }) => {
   await page.getByRole('button', { name: '추천 결과 보기' }).click()
   await page.getByRole('button', { name: '전체 메뉴 보기' }).click()
   await page.getByRole('button', { name: /상세 보기/ }).first().click()
+  await page.waitForTimeout(800)
 
   const motion = await page.getByRole('dialog').evaluate(element => {
     const style = getComputedStyle(element)
-    return { name: style.animationName, duration: style.animationDuration }
+    const rect = element.getBoundingClientRect()
+    return {
+      name: style.animationName,
+      duration: style.animationDuration,
+      centerOffset: Math.abs(rect.top + rect.height / 2 - window.innerHeight / 2),
+    }
   })
 
-  expect(motion).toEqual({ name: 'detail-sheet-enter', duration: '0.48s' })
+  expect(motion.name).toBe('detail-sheet-enter')
+  expect(motion.duration).toBe('0.7s')
+  expect(motion.centerOffset).toBeLessThan(2)
 })

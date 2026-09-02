@@ -43,11 +43,11 @@ button {
 }
 
 .screen-enter {
-  animation: screen-enter 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: screen-enter 560ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .detail {
-  animation: detail-sheet-enter 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: detail-sheet-enter 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
