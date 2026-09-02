@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { treatments } from '../data/treatments'
-import { rankTreatments } from './recommend'
+import { defaultAppConfig } from '../shared/app-config'
+import { rankConfiguredTreatments, rankTreatments } from './recommend'
 
 describe('rankTreatments', () => {
   it('ranks by matching tags and then curated order', () => {
@@ -26,5 +27,24 @@ describe('rankTreatments', () => {
 
   it('uses curated local imagery instead of random remote photos', () => {
     expect(treatments.every(({ category, image }) => image === `/assets/treatments/${category}.webp`)).toBe(true)
+  })
+
+  it('aggregates configured rankings and resolves ties with global order', () => {
+    const config = structuredClone(defaultAppConfig)
+    config.recommendations = {
+      lifting: ['thermage-flx', 'ultherapy-prime', 'sofwave'],
+      firm: ['ultherapy-prime', 'thermage-flx', 'sofwave'],
+    }
+
+    expect(rankConfiguredTreatments({ concern: ['lifting'], goal: ['firm'] }, config).slice(0, 3).map(item => item.id))
+      .toEqual(['ultherapy-prime', 'thermage-flx', 'sofwave'])
+  })
+
+  it('fills unscored results from global order', () => {
+    const config = structuredClone(defaultAppConfig)
+    config.recommendations = { lifting: ['body-tight'] }
+
+    expect(rankConfiguredTreatments({ concern: ['lifting'] }, config).slice(0, 3).map(item => item.id))
+      .toEqual(['body-tight', 'ultherapy-prime', 'thermage-flx'])
   })
 })

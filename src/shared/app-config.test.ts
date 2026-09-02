@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest'
+import { defaultAppConfig, parseAppConfig } from './app-config'
+
+describe('managed app configuration', () => {
+  it('accepts the bundled four-language configuration', () => {
+    expect(parseAppConfig(defaultAppConfig)).toEqual(defaultAppConfig)
+    expect(defaultAppConfig.surveySteps).toHaveLength(2)
+  })
+
+  it.each([
+    ['duplicate treatment id', (config: typeof defaultAppConfig) => { config.treatments[1].id = config.treatments[0].id }],
+    ['missing locale value', (config: typeof defaultAppConfig) => { config.treatments[0].name.zh = '' }],
+    ['dangling treatment reference', (config: typeof defaultAppConfig) => { config.recommendations.lifting = ['missing-treatment'] }],
+    ['fewer than three global treatments', (config: typeof defaultAppConfig) => { config.globalOrder = config.globalOrder.slice(0, 2) }],
+  ])('rejects %s', (_name, mutate) => {
+    const invalid = structuredClone(defaultAppConfig)
+    mutate(invalid)
+    expect(() => parseAppConfig(invalid)).toThrow()
+  })
+})
