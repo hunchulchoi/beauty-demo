@@ -1,0 +1,22 @@
+import { expect, test } from '@playwright/test'
+import { defaultAppConfig } from '../src/shared/app-config'
+
+test('administrator edits both survey stages on iPad', async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1194 })
+  await page.route('**/api/admin/session', route => route.fulfill({ status: 204 }))
+  await page.route('**/api/admin/config', async route => {
+    if (route.request().method() === 'PUT') return route.fulfill({ json: { version: 2, status: 'draft', config: defaultAppConfig } })
+    return route.fulfill({ json: { draft: null, published: { version: 1, status: 'published', config: defaultAppConfig } } })
+  })
+  await page.goto('/admin')
+  await page.getByLabel('관리자 비밀번호').fill('test-password')
+  await page.getByRole('button', { name: '로그인' }).click()
+
+  await expect(page.getByRole('heading', { name: '추천 설정' })).toBeVisible()
+  await page.getByRole('button', { name: '2단계' }).click()
+  await expect(page.getByRole('button', { name: '자연스러운 변화' })).toBeVisible()
+  await page.getByTestId('ranked-treatment').first().getByRole('button', { name: '아래로 이동' }).click()
+  await page.getByRole('button', { name: '초안 저장' }).click()
+  await expect(page.getByText('초안 v2 저장됨')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})

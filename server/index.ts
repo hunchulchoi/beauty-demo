@@ -6,10 +6,16 @@ import { migrate } from './migrate.js'
 import { createS3Client, S3ObjectStore, uploadImage } from './assets.js'
 
 const env = loadServerEnv()
-const pool = createPool(env.DATABASE_URL)
+const containerEndpoint = (value: string) => {
+  if (process.env.CONTAINERIZED !== 'true') return value
+  const url = new URL(value)
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') url.hostname = 'host.docker.internal'
+  return url.toString()
+}
+const pool = createPool(containerEndpoint(env.DATABASE_URL))
 await migrate(pool)
 const repository = new ConfigRepository(pool)
-const store = new S3ObjectStore(createS3Client({ endpoint: env.S3_ENDPOINT, region: env.S3_REGION, accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY, forcePathStyle: env.S3_FORCE_PATH_STYLE }), env.S3_BUCKET)
+const store = new S3ObjectStore(createS3Client({ endpoint: containerEndpoint(env.S3_ENDPOINT), region: env.S3_REGION, accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY, forcePathStyle: env.S3_FORCE_PATH_STYLE }), env.S3_BUCKET)
 const app = createApi({
   repository,
   adminPassword: env.ADMIN_PASSWORD,

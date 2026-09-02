@@ -63,3 +63,15 @@
 - `ÉCLAT`은 MVP용 가칭이므로 확정 병원명과 로고로 교체한다.
 - 시술명, 가격, 패키지, 의료 표현은 병원 담당 의료진의 최종 확인을 받아야 한다.
 - 실제 개인정보 수집이 추가되면 동의, 보관 기간, 접근 권한, 암호화, 감사 로그, 파기 정책을 포함한 별도 설계를 선행한다.
+
+## 2026-09-02 관리자·저장소 확장 검증
+
+- PostgreSQL `eclat` 스키마 마이그레이션 및 API 컨테이너 기동 성공
+- 관리자 Secure HttpOnly 세션, Origin 검사, 로그인 제한, 버전 충돌 처리 검증
+- 1·2단계 선택지별 추천 순서 편집, 터치 드래그, 키보드·버튼 대체 조작 검증
+- MinIO WebP 실제 업로드 HTTP 201 및 asset 메타데이터 저장 확인
+- 공개 설정 API와 번들 기본 설정 fallback 확인
+- `.env` Docker build context 제외 및 프론트 번들 비밀값 불포함 확인
+- `npm test -- --run`: 13개 테스트 파일, 50개 테스트 통과
+- `npm run test:e2e`: 고객·관리자 iPad 흐름 6개 통과
+- `npm run build`, `npm run build:server`, Docker web/api 빌드 통과
