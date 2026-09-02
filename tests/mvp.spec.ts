@@ -22,3 +22,22 @@ for (const viewport of [{ width: 768, height: 1024 }, { width: 834, height: 1194
     await expect(page.getByRole('button', { name: '시작하기' })).toBeVisible()
   })
 }
+
+test('treatment detail rises from the bottom', async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1194 })
+  await page.goto('/')
+  await page.getByRole('button', { name: '시작하기' }).click()
+  await page.getByRole('checkbox', { name: /리프팅/ }).click()
+  await page.getByRole('button', { name: '다음' }).click()
+  await page.getByRole('checkbox', { name: /탄력 개선/ }).click()
+  await page.getByRole('button', { name: '추천 결과 보기' }).click()
+  await page.getByRole('button', { name: '전체 메뉴 보기' }).click()
+  await page.getByRole('button', { name: /상세 보기/ }).first().click()
+
+  const motion = await page.getByRole('dialog').evaluate(element => {
+    const style = getComputedStyle(element)
+    return { name: style.animationName, duration: style.animationDuration }
+  })
+
+  expect(motion).toEqual({ name: 'detail-sheet-enter', duration: '0.48s' })
+})
