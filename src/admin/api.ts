@@ -1,0 +1,29 @@
+import { parseAppConfig, type AppConfig } from '../shared/app-config'
+
+export type StoredAdminConfig = { version: number; status: 'draft' | 'published'; config: AppConfig }
+export type AdminConfigResponse = { draft: StoredAdminConfig | null; published: StoredAdminConfig | null }
+
+async function json(response: Response) {
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(body.error ?? `request_${response.status}`)
+  }
+  return response.status === 204 ? null : response.json()
+}
+
+export async function login(password: string): Promise<void> {
+  await json(await fetch('/api/admin/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) }))
+}
+
+export async function loadAdminConfig(): Promise<AdminConfigResponse> {
+  return json(await fetch('/api/admin/config'))
+}
+
+export async function saveAdminConfig(config: AppConfig, expectedVersion: number | null): Promise<StoredAdminConfig> {
+  const result = await json(await fetch('/api/admin/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config, expectedVersion }) }))
+  return { ...result, config: parseAppConfig(result.config) }
+}
+
+export async function publishAdminConfig(version: number): Promise<StoredAdminConfig> {
+  return json(await fetch('/api/admin/config/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version }) }))
+}

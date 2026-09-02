@@ -1,0 +1,48 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defaultAppConfig } from '../shared/app-config'
+import AdminApp from './AdminApp'
+
+describe('AdminApp', () => {
+  const fetchMock = vi.fn()
+  beforeEach(() => { vi.stubGlobal('fetch', fetchMock); fetchMock.mockReset() })
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+  it('logs in and loads the two-step recommendation editor', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
+    const user = userEvent.setup()
+    render(<AdminApp />)
+
+    await user.type(screen.getByLabelText('관리자 비밀번호'), 'correct-password')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByRole('heading', { name: '추천 설정' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '1단계' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '2단계' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '리프팅' })).toBeVisible()
+  })
+
+  it('reorders with accessible controls and saves a draft', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
+      .mockResolvedValueOnce(Response.json({ version: 3, status: 'draft', config: defaultAppConfig }))
+    const user = userEvent.setup()
+    render(<AdminApp />)
+    await user.type(screen.getByLabelText('관리자 비밀번호'), 'correct-password')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    await screen.findByRole('heading', { name: '추천 설정' })
+
+    const firstCard = screen.getAllByTestId('ranked-treatment')[0]
+    fireEvent.click(firstCard.querySelector('button[aria-label="아래로 이동"]')!)
+    await user.click(screen.getByRole('button', { name: '초안 저장' }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    const savedBody = JSON.parse(fetchMock.mock.calls[2][1].body)
+    expect(savedBody.expectedVersion).toBe(2)
+    expect(savedBody.config.recommendations.lifting[0]).not.toBe(defaultAppConfig.recommendations.lifting[0])
+  })
+})
