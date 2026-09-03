@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { categoryLabels, locales, uiCopy } from './data/content'
 import { localize } from './lib/i18n'
+import { activateDialogFocus } from './lib/dialog-focus'
 import { clearProgress, loadProgress, saveProgress } from './lib/persistence'
 import { rankConfiguredTreatments } from './lib/recommend'
 import { loadRuntimeConfig } from './lib/runtime-config'
@@ -31,13 +32,6 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   useEffect(() => {
     if (screen !== 'welcome') saveProgress(localStorage, { version: 1, locale, screen, stepIndex, answers })
   }, [locale, screen, stepIndex, answers])
-  useEffect(() => {
-    if (!detail) return
-    const close = (event: KeyboardEvent) => event.key === 'Escape' && setDetail(null)
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
-  }, [detail])
-
   const ranked = useMemo(() => rankConfiguredTreatments(answers, config), [answers, config])
   const selectedLabels = surveySteps.flatMap(step => step.choices.filter(choice => answers[step.id]?.includes(choice.id)).map(choice => tr(choice.label, locale)))
   const recommendedIds = new Set(ranked.slice(0, 3).map(item => item.id))
@@ -76,7 +70,7 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
       <div className="choice-grid">{step.choices.map((choice, index) => <label className={`choice-card ${choice.tone} ${selected.includes(choice.id) ? 'selected' : ''}`} key={choice.id}>
         <input type="checkbox" checked={selected.includes(choice.id)} onChange={() => toggle(choice.id)} aria-label={`${tr(choice.label, locale)} · ${tr(choice.caption, locale)}`}/><small>0{index + 1}</small><span className="check">✓</span><strong>{tr(choice.label, locale)}</strong><em>{tr(choice.caption, locale)}</em>
       </label>)}</div>
-      <footer className="survey-actions"><button className="secondary" onClick={() => stepIndex ? setStepIndex(0) : setScreen('language')}>← {tr(uiCopy.back, locale)}</button><span>{selected.length ? `${selected.length} selected` : tr(uiCopy.selectionHint, locale)}</span>
+      <footer className="survey-actions"><button className="secondary" onClick={() => stepIndex ? setStepIndex(0) : setScreen('welcome')}>← {tr(uiCopy.back, locale)}</button><span>{selected.length ? tr(uiCopy.selectionCount, locale).replace('{count}', String(selected.length)) : tr(uiCopy.selectionHint, locale)}</span>
         <button className="primary" disabled={!selected.length} onClick={() => stepIndex ? setScreen('results') : setStepIndex(1)}>{tr(stepIndex ? uiCopy.showResults : uiCopy.next, locale)} <i aria-hidden="true">→</i></button></footer>
     </section></main>
   }
@@ -90,7 +84,7 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
     <div className="treatment-copy"><p className="eyebrow">{personalized ? tr(uiCopy.recommended, locale) : tr(categoryLabels[item.category], locale)}</p><h2>{tr(item.name, locale)}</h2><p>{tr(item.subtitle, locale)}</p>
       <div className="benefit-chips">{item.benefits.slice(0, 2).map(value => <small key={value.ko}>{tr(value, locale)}</small>)}</div>
       <div className="card-meta"><span>{tr(uiCopy.duration, locale)} <b>{tr(item.duration, locale)}</b></span><span>{tr(uiCopy.downtime, locale)} <b>{tr(item.downtime, locale)}</b></span><span>{tr(uiCopy.pain, locale)} <b>{tr(item.pain, locale)}</b></span></div>
-      <div className="price-row"><strong><small>{tr(item.prices[0].label, locale)}</small> {item.prices[0].price}</strong><button onClick={() => setDetail(item)}>{tr(uiCopy.viewDetail, locale)} →</button></div>
+      <div className="price-row"><strong><small>{tr(item.prices[0].label, locale)}</small> {item.prices[0].price}</strong><button data-treatment-detail={item.id} onClick={() => setDetail(item)}>{tr(uiCopy.viewDetail, locale)} →</button></div>
     </div>
   </article>
 
@@ -110,7 +104,10 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
 
 function Detail({ item, locale, close, answers, configVersion, submissionKey, selectedTreatmentId, onSelected }: { item: Treatment, locale: Locale, close: () => void, answers: Answers, configVersion: number, submissionKey: string, selectedTreatmentId: string | null, onSelected: (id: string) => void }) {
   const [selectionStatus, setSelectionStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(selectedTreatmentId === item.id ? 'saved' : 'idle')
+  const dialogRef = useRef<HTMLElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
   const completeAnswers = Boolean(answers.concern?.length && answers.goal?.length)
+  useEffect(() => dialogRef.current ? activateDialogFocus(dialogRef.current, closeRef.current, close, () => document.querySelector<HTMLElement>(`[data-treatment-detail="${item.id}"]`)) : undefined, [])
   const select = async () => {
     if (!completeAnswers) return
     if (selectedTreatmentId && selectedTreatmentId !== item.id && !window.confirm(tr(uiCopy.replaceSelection, locale))) return
@@ -120,15 +117,15 @@ function Detail({ item, locale, close, answers, configVersion, submissionKey, se
       onSelected(item.id); setSelectionStatus('saved')
     } catch { setSelectionStatus('failed') }
   }
-  return <div className="dialog-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}><section className="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-    <button className="dialog-close" onClick={close} aria-label={tr(uiCopy.close, locale)}>×</button><img src={item.image} alt=""/><div className="detail-copy"><p className="eyebrow">{tr(categoryLabels[item.category], locale)}</p><h2 id="detail-title">{tr(item.name, locale)}</h2><p className="lede">{tr(item.description, locale)}</p>
+  return <div className="dialog-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}><section ref={dialogRef} className="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <button ref={closeRef} className="dialog-close" onClick={close} aria-label={tr(uiCopy.close, locale)}>×</button><img src={item.image} alt=""/><div className="detail-panel"><div className="detail-copy"><p className="eyebrow">{tr(categoryLabels[item.category], locale)}</p><h2 id="detail-title">{tr(item.name, locale)}</h2><p className="lede">{tr(item.description, locale)}</p>
       <dl><div><dt>{tr(uiCopy.duration, locale)}</dt><dd>{tr(item.duration, locale)}</dd></div><div><dt>{tr(uiCopy.downtime, locale)}</dt><dd>{tr(item.downtime, locale)}</dd></div><div><dt>{tr(uiCopy.pain, locale)}</dt><dd>{tr(item.pain, locale)}</dd></div></dl>
       <h3>{tr(uiCopy.keyBenefits, locale)}</h3>
       <ul>{item.benefits.map(benefit => <li key={benefit.ko}>{tr(benefit, locale)}</li>)}</ul>
       <h3>{tr(uiCopy.bestFor, locale)}</h3><p>{tr(item.candidate, locale)}</p>
       <h3>{tr(uiCopy.packages, locale)}</h3>
       {item.prices.map(price => <div className="package" key={price.price}><span>{tr(price.label, locale)}</span><strong>{price.price} <small>KRW</small></strong></div>)}
-      <small className="note">{tr(uiCopy.consultationNote, locale)}</small>
+      <small className="note">{tr(uiCopy.consultationNote, locale)}</small></div>
       {completeAnswers && <div className={`selection-action ${selectionStatus}`} role="status">{selectionStatus === 'saved' ? <strong>{tr(item.name, locale)} {tr(uiCopy.selectedTreatment, locale)}</strong> : <>{selectionStatus === 'failed' && <span>{tr(uiCopy.selectionFailed, locale)}</span>}<button className="primary" disabled={selectionStatus === 'saving'} onClick={() => void select()}>{selectionStatus === 'saving' ? tr(uiCopy.selectingTreatment, locale) : tr(selectionStatus === 'failed' ? uiCopy.retry : uiCopy.selectTreatment, locale)}</button></>}</div>}
     </div></section></div>
 }

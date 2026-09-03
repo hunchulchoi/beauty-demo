@@ -63,7 +63,7 @@ const make = (s: Seed): Treatment => {
     pain: s.pain,
     prices: s.prices.map(([label, price]) => ({ label: packageLabels[label], price })),
     tags: s.tags,
-    image: `/assets/treatments/${s.category}.webp`,
+    image: `/assets/treatments/campaign/${s.id}.jpg`,
   }
 }
 

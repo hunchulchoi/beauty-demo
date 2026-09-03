@@ -16,6 +16,10 @@ export async function login(password: string): Promise<void> {
   await json(await fetch('/api/admin/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) }))
 }
 
+export async function logout(): Promise<void> {
+  await json(await fetch('/api/admin/session', { method: 'DELETE' }))
+}
+
 export async function loadAdminConfig(): Promise<AdminConfigResponse> {
   return json(await fetch('/api/admin/config'))
 }

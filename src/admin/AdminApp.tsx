@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { localize } from '../lib/i18n'
+import { activateDialogFocus } from '../lib/dialog-focus'
 import { rankConfiguredTreatments } from '../lib/recommend'
 import { defaultAppConfig, type AppConfig } from '../shared/app-config'
 import type { Answers, Treatment } from '../types'
-import { loadAdminConfig, login, publishAdminConfig, saveAdminConfig, uploadTreatmentImage } from './api'
+import { loadAdminConfig, login, logout, publishAdminConfig, saveAdminConfig, uploadTreatmentImage } from './api'
 import { excludeTreatment, moveTreatment, reorderTreatment } from './rule-editor'
 import StatisticsDashboard from './statistics'
 import './admin.css'
+import './logout.css'
 import './upload.css'
 
 function SortableTreatment({ item, index, total, move, exclude, upload }: { item: Treatment; index: number; total: number; move: (delta: -1 | 1) => void; exclude: () => void; upload: (file: File) => void }) {
@@ -25,6 +27,8 @@ function SortableTreatment({ item, index, total, move, exclude, upload }: { item
 
 function RecommendationTester({ config, close }: { config: AppConfig; close: () => void }) {
   const [answers, setAnswers] = useState<Answers>({})
+  const dialogRef = useRef<HTMLElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
   const selectedCount = Object.values(answers).reduce((total, ids) => total + (ids?.length ?? 0), 0)
   const results = rankConfiguredTreatments(answers, config).slice(0, 3)
   const toggle = (stepId: 'concern' | 'goal', choiceId: string) => setAnswers(current => {
@@ -32,15 +36,11 @@ function RecommendationTester({ config, close }: { config: AppConfig; close: () 
     return { ...current, [stepId]: selected.includes(choiceId) ? selected.filter(id => id !== choiceId) : [...selected, choiceId] }
   })
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [close])
+  useEffect(() => dialogRef.current ? activateDialogFocus(dialogRef.current, closeRef.current, close) : undefined, [])
 
   return <div className="tester-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close() }}>
-    <section className="recommendation-tester" role="dialog" aria-modal="true" aria-labelledby="tester-title">
-      <header><div><p className="eyebrow">LIVE SIMULATION</p><h2 id="tester-title">추천 테스트</h2><p>현재 화면의 설정으로 고객 선택 조합을 확인합니다.</p></div><button className="tester-close" aria-label="테스트 닫기" onClick={close}>×</button></header>
+    <section ref={dialogRef} className="recommendation-tester" role="dialog" aria-modal="true" aria-labelledby="tester-title">
+      <header><div><p className="eyebrow">LIVE SIMULATION</p><h2 id="tester-title">추천 테스트</h2><p>현재 화면의 설정으로 고객 선택 조합을 확인합니다.</p></div><button ref={closeRef} className="tester-close" aria-label="테스트 닫기" onClick={close}>×</button></header>
       <div className="tester-body">
         <div className="tester-survey">{config.surveySteps.map((surveyStep, index) => <fieldset key={surveyStep.id}>
           <legend><span>0{index + 1}</span>{surveyStep.title.ko}</legend>
@@ -108,12 +108,17 @@ export default function AdminApp() {
       setStatus('이미지 업로드됨 · 초안을 저장해 주세요')
     } catch { setStatus('이미지를 업로드하지 못했습니다.') }
   }
+  const signOut = async () => {
+    setStatus('로그아웃 중…')
+    try { await logout(); setAuthenticated(false); setPassword(''); setStatus('') }
+    catch { setStatus('로그아웃하지 못했습니다.') }
+  }
 
   if (!authenticated) return <main className="admin-login"><form onSubmit={submitLogin}><p className="admin-mark">É ÉCLAT</p><p className="eyebrow">PRIVATE ADMIN</p><h1>관리자 로그인</h1><label>관리자 비밀번호<input aria-label="관리자 비밀번호" type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password"/></label><button type="submit">로그인</button>{status && <p role="status">{status}</p>}</form></main>
 
   const preview = rankConfiguredTreatments({ [step.id]: [optionId] }, config).slice(0, 3)
   return <main className="admin-shell">
-    <header className="admin-header"><div><p className="admin-mark">É ÉCLAT</p><span>Configuration Studio</span></div><nav className="admin-view-tabs" aria-label="관리자 메뉴"><button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>추천 설정</button><button aria-current={view === 'statistics' ? 'page' : undefined} onClick={() => setView('statistics')}>통계</button></nav>{view === 'settings' && <div className="admin-save"><span role="status">{status}</span><button className="test-config" onClick={() => setTesting(true)}>테스트 해보기</button><button onClick={save}>초안 저장</button><button className="publish" onClick={publish} disabled={version === null}>게시</button></div>}</header>
+    <header className="admin-header"><div><p className="admin-mark">É ÉCLAT</p><span>Configuration Studio</span></div><nav className="admin-view-tabs" aria-label="관리자 메뉴"><button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>추천 설정</button><button aria-current={view === 'statistics' ? 'page' : undefined} onClick={() => setView('statistics')}>통계</button></nav>{view === 'settings' && <div className="admin-save"><span role="status">{status}</span><button className="test-config" onClick={() => setTesting(true)}>테스트 해보기</button><button onClick={save}>초안 저장</button><button className="publish" onClick={publish} disabled={version === null}>게시</button></div>}<button className="admin-logout" onClick={() => void signOut()}>로그아웃</button></header>
     {view === 'statistics' ? <StatisticsDashboard config={config}/> : <>
     <section className="admin-title"><p className="eyebrow">RECOMMENDATION LOGIC</p><h1>추천 설정</h1><p>선택지마다 고객에게 먼저 보여줄 시술 순서를 정하세요.</p></section>
     <nav className="step-tabs" aria-label="설문 단계">{config.surveySteps.map((item, index) => <button key={item.id} aria-current={stepIndex === index ? 'page' : undefined} onClick={() => chooseStep(index)}>{index + 1}단계</button>)}</nav>

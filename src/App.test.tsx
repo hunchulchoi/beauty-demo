@@ -42,6 +42,26 @@ describe('consultation journey', () => {
     expect(screen.getByRole('button', { name: '次へ' })).toBeDisabled()
   })
 
+  it('returns from the first survey step to the welcome screen', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: '시작하기' }))
+    await user.click(screen.getByRole('button', { name: /이전/ }))
+
+    expect(screen.getByRole('button', { name: '시작하기' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: '편한 언어를 선택해 주세요' })).not.toBeInTheDocument()
+  })
+
+  it('localizes the selected option count', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: '시작하기' }))
+    await user.click(screen.getByRole('checkbox', { name: /리프팅/ }))
+
+    expect(screen.getByText('1개 선택')).toBeVisible()
+    expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
+  })
+
   it('shows all required treatment detail fields', async () => {
     const user = userEvent.setup()
     render(<App initialScreen="catalog" />)
@@ -50,6 +70,17 @@ describe('consultation journey', () => {
     expect(screen.getByRole('heading', { name: '주요 효과' })).toBeVisible()
     expect(screen.getByRole('heading', { name: '이런 분께 추천해요' })).toBeVisible()
     expect(screen.getByRole('heading', { name: '가격 · 패키지' })).toBeVisible()
+  })
+
+  it('moves focus into treatment details and restores it after closing', async () => {
+    const user = userEvent.setup()
+    render(<App initialScreen="catalog" />)
+    const opener = screen.getAllByRole('button', { name: /상세 보기/ })[0]
+    await user.click(opener)
+
+    expect(screen.getByRole('button', { name: '닫기' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /상세 보기/ })[0]).toHaveFocus())
   })
 
   it('changes language from the header without leaving the current screen', async () => {

@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { defaultAppConfig, parseAppConfig } from './app-config'
 
 describe('managed app configuration', () => {
+  it('uses a distinct campaign image for every treatment', () => {
+    const images = defaultAppConfig.treatments.map(item => item.image)
+    expect(new Set(images).size).toBe(defaultAppConfig.treatments.length)
+    expect(images.every(image => image.startsWith('/assets/treatments/campaign/'))).toBe(true)
+  })
+
   it('accepts the bundled four-language configuration', () => {
     expect(parseAppConfig(defaultAppConfig)).toEqual(defaultAppConfig)
     expect(defaultAppConfig.surveySteps).toHaveLength(2)

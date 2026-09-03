@@ -47,3 +47,17 @@ test('administrator views anonymous selection statistics', async ({ page }) => {
   await expect(page.getByText('Ultherapy Prime').first()).toBeVisible()
   await expect(page.getByText('75%').first()).toBeVisible()
 })
+
+test('administrator can log out', async ({ page }) => {
+  await page.route('**/api/admin/session', route => route.fulfill({ status: 204 }))
+  await page.route('**/api/admin/config', route => route.fulfill({
+    json: { draft: null, published: { version: 1, status: 'published', config: defaultAppConfig } },
+  }))
+  await page.goto('/admin')
+  await page.getByLabel('관리자 비밀번호').fill('test-password')
+  await page.getByRole('button', { name: '로그인' }).click()
+
+  await page.getByRole('button', { name: '로그아웃' }).click()
+
+  await expect(page.getByRole('heading', { name: '관리자 로그인' })).toBeVisible()
+})

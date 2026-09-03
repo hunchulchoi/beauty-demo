@@ -77,6 +77,7 @@ test('saves the selected treatment with anonymous survey answers', async ({ page
   await page.getByRole('checkbox', { name: /탄력 개선/ }).click()
   await page.getByRole('button', { name: '추천 결과 보기' }).click()
   await page.getByRole('button', { name: /상세 보기/ }).first().click()
+  await expect(page.getByRole('button', { name: '이 시술 선택' })).toBeInViewport()
   await page.getByRole('button', { name: '이 시술 선택' }).click()
 
   await expect(page.getByText('선택이 저장되었습니다')).toBeVisible()

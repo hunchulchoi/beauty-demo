@@ -26,7 +26,7 @@ describe('rankTreatments', () => {
   })
 
   it('uses curated local imagery instead of random remote photos', () => {
-    expect(treatments.every(({ category, image }) => image === `/assets/treatments/${category}.webp`)).toBe(true)
+    expect(treatments.every(({ image }) => image.startsWith('/assets/treatments/') && !image.startsWith('http'))).toBe(true)
   })
 
   it('aggregates configured rankings and resolves ties with global order', () => {

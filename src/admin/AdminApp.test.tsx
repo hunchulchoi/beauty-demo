@@ -105,4 +105,21 @@ describe('AdminApp', () => {
     await user.click(screen.getByRole('button', { name: '추천 설정' }))
     expect(screen.getByRole('heading', { name: '추천 설정' })).toBeVisible()
   })
+
+  it('logs out and returns to the administrator login', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const user = userEvent.setup()
+    render(<AdminApp />)
+    await user.type(screen.getByLabelText('관리자 비밀번호'), 'correct-password')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    await screen.findByRole('heading', { name: '추천 설정' })
+
+    await user.click(screen.getByRole('button', { name: '로그아웃' }))
+
+    expect(screen.getByRole('heading', { name: '관리자 로그인' })).toBeVisible()
+    expect(fetchMock.mock.calls[2][1]).toMatchObject({ method: 'DELETE' })
+  })
 })
