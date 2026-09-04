@@ -5,6 +5,7 @@ coverage/
 playwright-report/
 test-results/
 .playwright-cli/
+.worktrees/
 *.tsbuildinfo
 .DS_Store
 .env
