@@ -50,6 +50,9 @@ describe('managed app configuration', () => {
     'data:image/png;base64,abc',
     'http://cdn.example/image.jpg',
     '//cdn.example/image.jpg',
+    '/\\\\evil.example/image.jpg',
+    '/\\/evil.example/image.jpg',
+    '/images\\\\evil.jpg',
     'relative/image.jpg',
   ])('rejects unsafe gallery image URL %s', image => {
     const invalid = structuredClone(defaultAppConfig)

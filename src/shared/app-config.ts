@@ -18,6 +18,7 @@ const localizedDraftTextSchema = z.object({
 })
 
 function isAllowedImageUrl(value: string): boolean {
+  if (value.includes('\\')) return false
   if (/^\/(?!\/)/.test(value)) return true
   try {
     const url = new URL(value)
