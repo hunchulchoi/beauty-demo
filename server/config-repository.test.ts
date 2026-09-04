@@ -43,9 +43,12 @@ describe('ConfigRepository', () => {
       id: 'draft-set', beforeImage: '', afterImage: '',
       caption: { ko: '', en: '', ja: '', zh: '' }, disclaimer: { ko: '', en: '', ja: '', zh: '' }, consentConfirmed: false,
     }]
-    const db = new FakeDb([{ rows: [{ version: 7, status: 'published', config: invalid }] }])
+    const db = new FakeDb([
+      { rows: [] },
+      { rows: [{ version: 7, status: 'draft', config: invalid }] },
+    ])
 
-    await expect(new ConfigRepository(db).publish(7)).rejects.toThrow()
+    await expect(new ConfigRepository(db).publish(7)).rejects.toHaveProperty('name', 'ZodError')
     expect(db.statements.at(-1)).toBe('ROLLBACK')
   })
 })
