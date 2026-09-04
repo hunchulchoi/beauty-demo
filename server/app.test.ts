@@ -107,6 +107,20 @@ describe('configuration API', () => {
     expect((await request(app).post('/api/admin/session').send({ password: 'wrong' })).status).toBe(401)
   })
 
+  it('does not return an older draft as active when a newer version is published', async () => {
+    const { app, repository } = setup()
+    repository.draft = { version: 2, status: 'draft', config: defaultAppConfig }
+    repository.published = { version: 3, status: 'published', config: defaultAppConfig }
+    const agent = request.agent(app)
+    const login = await agent.post('/api/admin/session').send({ password: 'correct-password' })
+    const cookie = login.headers['set-cookie'][0].split(';')[0]
+
+    const response = await agent.get('/api/admin/config').set('Cookie', cookie)
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ draft: null, published: expect.objectContaining({ version: 3, status: 'published' }) })
+  })
+
   it('logs in with a secure cookie, saves, publishes, and logs out', async () => {
     const { app, repository } = setup()
     const agent = request.agent(app)

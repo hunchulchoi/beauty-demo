@@ -137,7 +137,8 @@ export function createApi({ repository, selectionRepository, summaryProvider, tr
 
   app.get('/api/admin/config', authenticated, async (_request, response) => {
     const [draft, published] = await Promise.all([repository.getLatestDraft(), repository.getPublished()])
-    response.json({ draft, published })
+    const activeDraft = draft && (!published || draft.version > published.version) ? draft : null
+    response.json({ draft: activeDraft, published })
   })
 
   app.get('/api/admin/statistics', authenticated, async (request, response) => {

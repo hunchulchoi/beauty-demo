@@ -451,4 +451,46 @@ describe('AdminApp', () => {
     await user.keyboard('[Space]')
     expect(screen.getAllByRole('img', { name: /갤러리 미리보기/ })[0]).toHaveAttribute('src', '/a.jpg')
   })
+
+  it('reloads the newest published version after save and publish, then saves without conflict', async () => {
+    const staleDraftConfig = structuredClone(defaultAppConfig)
+    staleDraftConfig.treatments[0].prices[0].price = '₩111,000'
+    const publishedConfig = structuredClone(defaultAppConfig)
+    publishedConfig.treatments[0].prices[0].price = '₩888,000'
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
+      .mockImplementationOnce(async (_url, init) => Response.json({ version: 3, status: 'draft', config: JSON.parse(init.body).config }))
+      .mockImplementationOnce(async (_url, init) => Response.json({ version: 4, status: 'draft', config: JSON.parse(init.body).config }))
+      .mockResolvedValueOnce(Response.json({ version: 4, status: 'published', config: publishedConfig }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({
+        draft: { version: 3, status: 'draft', config: staleDraftConfig },
+        published: { version: 4, status: 'published', config: publishedConfig },
+      }))
+      .mockImplementationOnce(async (_url, init) => Response.json({ version: 5, status: 'draft', config: JSON.parse(init.body).config }))
+
+    let user = userEvent.setup()
+    render(<AdminApp />)
+    await authenticate(user)
+    fireEvent.change(screen.getByLabelText('300샷 가격'), { target: { value: '₩888,000' } })
+    await user.click(screen.getByRole('button', { name: '초안 저장' }))
+    expect(await screen.findByText('초안 v3 저장됨')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '게시' }))
+    expect(await screen.findByText('v4 게시됨')).toBeVisible()
+
+    cleanup()
+    user = userEvent.setup()
+    render(<AdminApp />)
+    await authenticate(user)
+    expect(screen.getByLabelText('300샷 가격')).toHaveValue('₩888,000')
+    fireEvent.change(screen.getByLabelText('300샷 가격'), { target: { value: '₩999,000' } })
+    await user.click(screen.getByRole('button', { name: '초안 저장' }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(8))
+    const nextSave = JSON.parse(fetchMock.mock.calls[7][1].body)
+    expect(nextSave.expectedVersion).toBe(4)
+    expect(nextSave.config.treatments[0].prices[0].price).toBe('₩999,000')
+    expect(screen.getByRole('status')).toHaveTextContent('초안 v5 저장됨')
+  })
 })

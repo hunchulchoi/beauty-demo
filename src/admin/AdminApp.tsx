@@ -99,7 +99,7 @@ export default function AdminApp() {
     try {
       await login(password)
       const loaded = await loadAdminConfig()
-      const selected = loaded.draft ?? loaded.published
+      const selected = loaded.draft && (!loaded.published || loaded.draft.version > loaded.published.version) ? loaded.draft : loaded.published
       if (selected) { setConfig(structuredClone(selected.config)); setVersion(selected.version) }
       setAuthenticated(true); setStatus('')
     } catch { setStatus('비밀번호를 확인해 주세요.') }
