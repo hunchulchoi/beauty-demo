@@ -8,9 +8,11 @@ import { loadRuntimeConfig } from './lib/runtime-config'
 import { submitSelection } from './lib/selection-api'
 import { clearSubmissionKey, loadSubmissionKey, resetSubmissionKey } from './lib/selection-state'
 import { defaultAppConfig } from './shared/app-config'
+import TreatmentMedia from './TreatmentMedia'
 import type { ConsultationReceipt } from './shared/consultation-receipt'
 import type { Answers, Locale, LocalizedText, Screen, Treatment, TreatmentCategory } from './types'
 import './selection.css'
+import './detail-fullscreen.css'
 
 const tr = (value: LocalizedText, locale: Locale) => localize(value, locale)
 
@@ -123,7 +125,15 @@ function Detail({ item, locale, close, answers, configVersion, submissionKey, se
   const dialogRef = useRef<HTMLElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const completeAnswers = Boolean(answers.concern?.length && answers.goal?.length)
-  useEffect(() => dialogRef.current ? activateDialogFocus(dialogRef.current, closeRef.current, close, () => document.querySelector<HTMLElement>(`[data-treatment-detail="${item.id}"]`)) : undefined, [])
+  useEffect(() => {
+    const previousBodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const cleanupFocus = dialogRef.current ? activateDialogFocus(dialogRef.current, closeRef.current, close, () => document.querySelector<HTMLElement>(`[data-treatment-detail="${item.id}"]`)) : undefined
+    return () => {
+      cleanupFocus?.()
+      document.body.style.overflow = previousBodyOverflow
+    }
+  }, [])
   const select = async () => {
     if (!completeAnswers) return
     if (selectedTreatmentId && selectedTreatmentId !== item.id && !window.confirm(tr(uiCopy.replaceSelection, locale))) return
@@ -133,9 +143,10 @@ function Detail({ item, locale, close, answers, configVersion, submissionKey, se
       onSelected(receipt); setSelectionStatus('saved')
     } catch { setSelectionStatus('failed') }
   }
-  return <div className="dialog-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}><section ref={dialogRef} className="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+  return <div className="dialog-backdrop dialog-backdrop--detail" onMouseDown={event => event.target === event.currentTarget && close()}><section ref={dialogRef} className="detail detail--fullscreen" role="dialog" aria-modal="true" aria-labelledby="detail-title">
     <button ref={closeRef} className="dialog-close" onClick={close} aria-label={tr(uiCopy.close, locale)}>×</button><img src={item.image} alt=""/><div className="detail-panel"><div className="detail-copy"><p className="eyebrow">{tr(categoryLabels[item.category], locale)}</p><h2 id="detail-title">{tr(item.name, locale)}</h2><p className="lede">{tr(item.description, locale)}</p>
       <dl><div><dt>{tr(uiCopy.duration, locale)}</dt><dd>{tr(item.duration, locale)}</dd></div><div><dt>{tr(uiCopy.downtime, locale)}</dt><dd>{tr(item.downtime, locale)}</dd></div><div><dt>{tr(uiCopy.pain, locale)}</dt><dd>{tr(item.pain, locale)}</dd></div></dl>
+      <TreatmentMedia treatment={item} locale={locale}/>
       <h3>{tr(uiCopy.keyBenefits, locale)}</h3>
       <ul>{item.benefits.map(benefit => <li key={benefit.ko}>{tr(benefit, locale)}</li>)}</ul>
       <h3>{tr(uiCopy.bestFor, locale)}</h3><p>{tr(item.candidate, locale)}</p>

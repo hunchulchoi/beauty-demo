@@ -1,0 +1,42 @@
+.dialog-backdrop.dialog-backdrop--detail {
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.detail.detail--fullscreen {
+  width: min(1440px, 100%);
+  height: min(1180px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  grid-template-columns: minmax(360px, 45%) minmax(0, 1fr);
+  border-radius: 24px;
+}
+
+.detail--fullscreen .detail-panel {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.detail--fullscreen .dialog-close {
+  z-index: 2;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  background: rgb(248 245 240 / 92%);
+  box-shadow: 0 8px 24px rgb(39 34 29 / 20%);
+}
+
+@media (max-width: 1024px) and (orientation: portrait), (max-width: 800px) {
+  .detail.detail--fullscreen {
+    grid-template-rows: minmax(220px, 34dvh) minmax(0, 1fr);
+    grid-template-columns: 1fr;
+  }
+
+  .detail.detail--fullscreen > img {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .detail--fullscreen .detail-copy {
+    padding: clamp(28px, 6vw, 50px);
+  }
+}

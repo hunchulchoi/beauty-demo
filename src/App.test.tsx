@@ -78,9 +78,13 @@ describe('consultation journey', () => {
     const opener = screen.getAllByRole('button', { name: /상세 보기/ })[0]
     await user.click(opener)
 
+    expect(screen.getByRole('dialog')).toHaveClass('detail--fullscreen')
+    expect(screen.getByRole('dialog').parentElement).toHaveClass('dialog-backdrop--detail')
+    expect(document.body).toHaveStyle({ overflow: 'hidden' })
     expect(screen.getByRole('button', { name: '닫기' })).toHaveFocus()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.getAllByRole('button', { name: /상세 보기/ })[0]).toHaveFocus())
+    expect(document.body.style.overflow).toBe('')
   })
 
   it('changes language from the header without leaving the current screen', async () => {
@@ -148,5 +152,50 @@ describe('consultation journey', () => {
     await user.click(screen.getByRole('button', { name: '이 시술 선택' }))
     expect(await screen.findByRole('button', { name: '다시 시도' })).toBeVisible()
     expect(screen.getByRole('button', { name: '닫기' })).toBeEnabled()
+  })
+
+  it('keeps empty treatment media sections out of the detail dialog', async () => {
+    const user = userEvent.setup()
+    render(<App initialScreen="catalog" />)
+
+    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
+
+    expect(screen.queryByRole('heading', { name: '갤러리' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '시술 소개 영상' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Before & After' })).not.toBeInTheDocument()
+  })
+
+  it('shows configured media in detail and waits to create a video player until play is selected', async () => {
+    const config = structuredClone(defaultAppConfig)
+    config.treatments[0].subtitle.ko = '구성된 미디어 치료'
+    config.treatments[0].gallery = [
+      { id: 'gallery-1', image: '/gallery-1.jpg', alt: { ko: '첫 번째 시술 사진', en: 'First treatment image', ja: '1枚目の施術写真', zh: '第一张治疗照片' } },
+      { id: 'gallery-2', image: '/gallery-2.jpg', alt: { ko: '두 번째 시술 사진', en: 'Second treatment image', ja: '2枚目の施術写真', zh: '第二张治疗照片' } },
+    ]
+    config.treatments[0].videos = [{
+      id: 'video-1', provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      title: { ko: '시술 소개 영상', en: 'Treatment introduction', ja: '施術紹介動画', zh: '治疗介绍视频' },
+    }]
+    config.treatments[0].beforeAfter = [{
+      id: 'comparison-1', beforeImage: '/before.jpg', afterImage: '/after.jpg', consentConfirmed: true,
+      caption: { ko: '개인별 결과는 다를 수 있습니다.', en: 'Results vary by individual.', ja: '結果には個人差があります。', zh: '效果因人而异。' },
+      disclaimer: { ko: '동일 조명 아래 촬영', en: 'Photographed under the same lighting.', ja: '同一照明下で撮影', zh: '相同光线下拍摄' },
+    }]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ source: 'database', version: 5, config })))
+    const user = userEvent.setup()
+    render(<App initialScreen="catalog" />)
+
+    await screen.findByText('구성된 미디어 치료')
+    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
+    await user.click(screen.getByRole('button', { name: '두 번째 이미지 보기' }))
+
+    expect(screen.getByRole('img', { name: '두 번째 시술 사진' })).toHaveAttribute('src', '/gallery-2.jpg')
+    expect(screen.queryByTitle('시술 소개 영상')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '시술 소개 영상 재생' }))
+    expect(screen.getByTitle('시술 소개 영상')).toHaveAttribute('src', expect.stringContaining('youtube-nocookie.com/embed/dQw4w9WgXcQ'))
+    expect(screen.getByText('Before')).toBeVisible()
+    expect(screen.getByText('After')).toBeVisible()
+    expect(screen.getByText('개인별 결과는 다를 수 있습니다.')).toBeVisible()
+    expect(screen.getByText('동일 조명 아래 촬영')).toBeVisible()
   })
 })
