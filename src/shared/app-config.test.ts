@@ -36,6 +36,37 @@ describe('managed app configuration', () => {
     expect(() => parseAppConfig(invalid)).toThrow()
   })
 
+  it.each([
+    ['videos', 6, (config: typeof defaultAppConfig, count: number) => { config.treatments[0].videos = Array.from({ length: count }, (_, index) => ({ id: `v-${index}`, provider: 'youtube' as const, url: `https://youtube.com/watch?v=video-${index}`, title: { ko: `영상 ${index}`, en: `Video ${index}`, ja: `動画 ${index}`, zh: `视频 ${index}` } })) }],
+    ['beforeAfter', 11, (config: typeof defaultAppConfig, count: number) => { config.treatments[0].beforeAfter = Array.from({ length: count }, (_, index) => ({ id: `ba-${index}`, beforeImage: `/before-${index}.jpg`, afterImage: `/after-${index}.jpg`, caption: { ko: `전 ${index}`, en: `Before ${index}`, ja: `前 ${index}`, zh: `前 ${index}` }, disclaimer: { ko: `조건 ${index}`, en: `Conditions ${index}`, ja: `条件 ${index}`, zh: `条件 ${index}` }, consentConfirmed: false })) }],
+  ])('rejects %s media above its maximum', (_field, count, mutate) => {
+    const invalid = structuredClone(defaultAppConfig)
+    mutate(invalid, count)
+    expect(() => parseAppConfig(invalid)).toThrow()
+  })
+
+  it.each([
+    'javascript:alert(1)',
+    'data:image/png;base64,abc',
+    'http://cdn.example/image.jpg',
+    '//cdn.example/image.jpg',
+    'relative/image.jpg',
+  ])('rejects unsafe gallery image URL %s', image => {
+    const invalid = structuredClone(defaultAppConfig)
+    invalid.treatments[0].gallery = [{ id: 'gallery-1', image, alt: { ko: '사진', en: 'Photo', ja: '写真', zh: '照片' } }]
+    expect(() => parseAppConfig(invalid)).toThrow()
+  })
+
+  it.each(['beforeImage', 'afterImage'] as const)('rejects unsafe %s URL', field => {
+    const invalid = structuredClone(defaultAppConfig)
+    invalid.treatments[0].beforeAfter = [{
+      id: 'set-1', beforeImage: '/before.jpg', afterImage: '/after.jpg',
+      caption: { ko: '', en: '', ja: '', zh: '' }, disclaimer: { ko: '', en: '', ja: '', zh: '' }, consentConfirmed: false,
+      [field]: 'data:image/png;base64,abc',
+    }]
+    expect(() => parseAppConfig(invalid)).toThrow()
+  })
+
   it('accepts an incomplete before-after draft but rejects it for publishing', () => {
     const draft = structuredClone(defaultAppConfig)
     draft.treatments[0].beforeAfter = [{

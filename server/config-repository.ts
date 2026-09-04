@@ -1,4 +1,4 @@
-import { parseAppConfig, type AppConfig } from '../src/shared/app-config.js'
+import { parseAppConfig, parsePublishedAppConfig, type AppConfig } from '../src/shared/app-config.js'
 import type { AdminSession, StoredConfig } from './types.js'
 import type { AssetRecord } from './assets.js'
 
@@ -67,12 +67,20 @@ export class ConfigRepository {
   }
 
   async publish(draftVersion: number): Promise<StoredConfig> {
-    const result = await this.db.query<ConfigRow>(
-      `UPDATE eclat.app_config_versions SET status = 'published', published_at = now() WHERE version = $1 AND status = 'draft' RETURNING *`,
-      [draftVersion],
-    )
-    if (!result.rows[0]) throw new ConfigConflictError()
-    return stored(result.rows[0])
+    await this.db.query('BEGIN')
+    try {
+      const result = await this.db.query<ConfigRow>(
+        `UPDATE eclat.app_config_versions SET status = 'published', published_at = now() WHERE version = $1 AND status = 'draft' RETURNING *`,
+        [draftVersion],
+      )
+      if (!result.rows[0]) throw new ConfigConflictError()
+      parsePublishedAppConfig(result.rows[0].config)
+      await this.db.query('COMMIT')
+      return stored(result.rows[0])
+    } catch (error) {
+      await this.db.query('ROLLBACK')
+      throw error
+    }
   }
 
   async createSession(tokenHash: string, expiresAt: Date): Promise<void> {

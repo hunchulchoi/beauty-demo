@@ -36,4 +36,16 @@ describe('ConfigRepository', () => {
     await new ConfigRepository(db).createSession('hashed-token', new Date('2030-01-01T00:00:00Z'))
     expect(db.statements[0]).toContain('token_hash')
   })
+
+  it('rolls back publishing when a before-after set is not ready', async () => {
+    const invalid = structuredClone(defaultAppConfig) as any
+    invalid.treatments[0].beforeAfter = [{
+      id: 'draft-set', beforeImage: '', afterImage: '',
+      caption: { ko: '', en: '', ja: '', zh: '' }, disclaimer: { ko: '', en: '', ja: '', zh: '' }, consentConfirmed: false,
+    }]
+    const db = new FakeDb([{ rows: [{ version: 7, status: 'published', config: invalid }] }])
+
+    await expect(new ConfigRepository(db).publish(7)).rejects.toThrow()
+    expect(db.statements.at(-1)).toBe('ROLLBACK')
+  })
 })

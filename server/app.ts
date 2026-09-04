@@ -1,6 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer'
-import { defaultAppConfig, parseAppConfig, type AppConfig } from '../src/shared/app-config.js'
+import { defaultAppConfig, parseAppConfig, parsePublishedAppConfig, type AppConfig } from '../src/shared/app-config.js'
 import { parseSelectionSubmission, type SelectionStatistics, type SelectionSubmission, type StatisticsRange } from '../src/shared/selection-analytics.js'
 import { createSessionToken, hashSessionToken, verifyAdminPassword } from './auth.js'
 import { ConfigConflictError } from './config-repository.js'
@@ -160,9 +160,15 @@ export function createApi({ repository, selectionRepository, summaryProvider, tr
   app.post('/api/admin/config/publish', sameOrigin, authenticated, async (request, response) => {
     try {
       if (!Number.isInteger(request.body?.version)) return response.status(400).json({ error: 'invalid_version' })
+      const draft = await repository.getLatestDraft()
+      if (!draft || draft.version !== request.body.version) return response.status(409).json({ error: 'version_conflict' })
+      parsePublishedAppConfig(draft.config)
       response.json(await repository.publish(request.body.version))
     } catch (error) {
       if (error instanceof ConfigConflictError) return response.status(409).json({ error: 'version_conflict' })
+      if (error && typeof error === 'object' && 'name' in error && error.name === 'ZodError') {
+        return response.status(400).json({ error: 'invalid_config', details: (error as { issues?: unknown }).issues })
+      }
       throw error
     }
   })

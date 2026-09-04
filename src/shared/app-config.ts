@@ -17,6 +17,19 @@ const localizedDraftTextSchema = z.object({
   zh: z.string(),
 })
 
+function isAllowedImageUrl(value: string): boolean {
+  if (/^\/(?!\/)/.test(value)) return true
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && url.hostname.length > 0
+  } catch {
+    return false
+  }
+}
+
+const imageUrlSchema = z.string().trim().refine(isAllowedImageUrl, { message: 'Image must be a site-relative path or HTTPS URL' })
+const draftImageUrlSchema = z.string().trim().refine(value => value === '' || isAllowedImageUrl(value), { message: 'Image must be empty, a site-relative path, or an HTTPS URL' })
+
 const surveyChoiceSchema = z.object({
   id: z.string().trim().min(1),
   label: localizedTextSchema,
@@ -35,7 +48,7 @@ const surveyStepSchema = z.object({
 
 const galleryImageSchema = z.object({
   id: z.string().trim().min(1),
-  image: z.string().trim().min(1),
+  image: imageUrlSchema,
   alt: localizedTextSchema,
 })
 
@@ -48,16 +61,16 @@ const videoSchema = z.object({
 
 const beforeAfterDraftSchema = z.object({
   id: z.string().trim().min(1),
-  beforeImage: z.string(),
-  afterImage: z.string(),
+  beforeImage: draftImageUrlSchema,
+  afterImage: draftImageUrlSchema,
   caption: localizedDraftTextSchema,
   disclaimer: localizedDraftTextSchema,
   consentConfirmed: z.boolean().default(false),
 })
 
 const beforeAfterPublishedSchema = beforeAfterDraftSchema.extend({
-  beforeImage: z.string().trim().min(1),
-  afterImage: z.string().trim().min(1),
+  beforeImage: imageUrlSchema,
+  afterImage: imageUrlSchema,
   caption: localizedTextSchema,
   disclaimer: localizedTextSchema,
   consentConfirmed: z.literal(true),
@@ -78,7 +91,7 @@ const treatmentSchema = z.object({
   prices: z.array(z.object({ label: localizedTextSchema, price: z.string().trim().min(1) })).min(1),
   tags: z.array(z.string()),
   order: z.number().int(),
-  image: z.string().trim().min(1),
+  image: imageUrlSchema,
   gallery: z.array(galleryImageSchema).max(10).default([]),
   videos: z.array(videoSchema).max(5).default([]),
   beforeAfter: z.array(beforeAfterDraftSchema).max(10).default([]),

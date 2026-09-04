@@ -125,6 +125,27 @@ describe('configuration API', () => {
     expect((await agent.delete('/api/admin/session').set('Cookie', cookie)).status).toBe(204)
   })
 
+  it('rejects publishing an incomplete or unconsented before-after draft', async () => {
+    const { app, repository } = setup()
+    const draft = structuredClone(defaultAppConfig) as any
+    draft.treatments[0].beforeAfter = [{
+      id: 'draft-set', beforeImage: '/before.jpg', afterImage: '/after.jpg',
+      caption: { ko: '전', en: '', ja: '前', zh: '前' },
+      disclaimer: { ko: '조건', en: 'Conditions', ja: '条件', zh: '条件' }, consentConfirmed: false,
+    }]
+    repository.draft = { version: 1, status: 'draft', config: draft }
+    const agent = request.agent(app)
+    const login = await agent.post('/api/admin/session').send({ password: 'correct-password' })
+    const cookie = login.headers['set-cookie'][0].split(';')[0]
+
+    const response = await agent.post('/api/admin/config/publish').set('Cookie', cookie).send({ version: 1 })
+
+    expect(response.status).toBe(400)
+    expect(response.body).toEqual(expect.objectContaining({ error: 'invalid_config' }))
+    expect(response.body.details).toEqual(expect.arrayContaining([expect.objectContaining({ path: expect.arrayContaining(['beforeAfter', 0, 'consentConfirmed']) })]))
+    expect(repository.published).toBeNull()
+  })
+
   it('returns 409 for stale saves and rejects cross-origin mutations', async () => {
     const { app, repository } = setup()
     repository.draft = { version: 2, status: 'draft', config: defaultAppConfig }
