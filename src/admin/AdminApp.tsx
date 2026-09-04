@@ -10,6 +10,7 @@ import type { Answers, Treatment } from '../types'
 import { loadAdminConfig, login, logout, publishAdminConfig, saveAdminConfig, uploadTreatmentImage } from './api'
 import { excludeTreatment, moveTreatment, reorderTreatment } from './rule-editor'
 import StatisticsDashboard from './statistics'
+import TreatmentSettings from './TreatmentSettings'
 import './admin.css'
 import './logout.css'
 import './upload.css'
@@ -67,7 +68,7 @@ export default function AdminApp() {
   const [optionId, setOptionId] = useState(defaultAppConfig.surveySteps[0].choices[0].id)
   const [status, setStatus] = useState('')
   const [testing, setTesting] = useState(false)
-  const [view, setView] = useState<'settings' | 'statistics'>('settings')
+  const [view, setView] = useState<'settings' | 'treatments' | 'statistics'>('settings')
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const step = config.surveySteps[stepIndex]
   const rankedIds = config.recommendations[optionId] ?? []
@@ -118,8 +119,8 @@ export default function AdminApp() {
 
   const preview = rankConfiguredTreatments({ [step.id]: [optionId] }, config).slice(0, 3)
   return <main className="admin-shell">
-    <header className="admin-header"><div><p className="admin-mark">É ÉCLAT</p><span>Configuration Studio</span></div><nav className="admin-view-tabs" aria-label="관리자 메뉴"><button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>추천 설정</button><button aria-current={view === 'statistics' ? 'page' : undefined} onClick={() => setView('statistics')}>통계</button></nav>{view === 'settings' && <div className="admin-save"><span role="status">{status}</span><button className="test-config" onClick={() => setTesting(true)}>테스트 해보기</button><button onClick={save}>초안 저장</button><button className="publish" onClick={publish} disabled={version === null}>게시</button></div>}<button className="admin-logout" onClick={() => void signOut()}>로그아웃</button></header>
-    {view === 'statistics' ? <StatisticsDashboard config={config}/> : <>
+    <header className="admin-header"><div><p className="admin-mark">É ÉCLAT</p><span>Configuration Studio</span></div><nav className="admin-view-tabs" aria-label="관리자 메뉴"><button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>추천 설정</button><button aria-current={view === 'treatments' ? 'page' : undefined} onClick={() => setView('treatments')}>시술·패키지</button><button aria-current={view === 'statistics' ? 'page' : undefined} onClick={() => setView('statistics')}>통계</button></nav>{view !== 'statistics' && <div className="admin-save"><span role="status">{status}</span>{view === 'settings' && <button className="test-config" onClick={() => setTesting(true)}>테스트 해보기</button>}<button onClick={save}>초안 저장</button><button className="publish" onClick={publish} disabled={version === null}>게시</button></div>}<button className="admin-logout" onClick={() => void signOut()}>로그아웃</button></header>
+    {view === 'statistics' ? <StatisticsDashboard config={config}/> : view === 'treatments' ? <TreatmentSettings config={config} onChange={next => { setConfig(next); setStatus('저장되지 않은 변경') }} upload={(id, file) => void upload(id, file)} setStatus={setStatus}/> : <>
     <section className="admin-title"><p className="eyebrow">RECOMMENDATION LOGIC</p><h1>추천 설정</h1><p>선택지마다 고객에게 먼저 보여줄 시술 순서를 정하세요.</p></section>
     <nav className="step-tabs" aria-label="설문 단계">{config.surveySteps.map((item, index) => <button key={item.id} aria-current={stepIndex === index ? 'page' : undefined} onClick={() => chooseStep(index)}>{index + 1}단계</button>)}</nav>
     <div className="admin-workspace">

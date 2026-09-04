@@ -1,5 +1,6 @@
 import { parseAppConfig, type AppConfig } from '../shared/app-config'
 import type { SelectionStatistics, StatisticsRange } from '../shared/selection-analytics'
+import { parseTreatmentTranslation, type TreatmentTranslation, type TreatmentTranslationInput } from '../shared/treatment-translation'
 
 export type StoredAdminConfig = { version: number; status: 'draft' | 'published'; config: AppConfig }
 export type AdminConfigResponse = { draft: StoredAdminConfig | null; published: StoredAdminConfig | null }
@@ -41,4 +42,8 @@ export async function uploadTreatmentImage(file: File): Promise<{ publicUrl: str
 
 export async function loadStatistics(range: StatisticsRange): Promise<SelectionStatistics> {
   return json(await fetch(`/api/admin/statistics?range=${range}`))
+}
+
+export async function requestTreatmentTranslation(input: TreatmentTranslationInput): Promise<TreatmentTranslation> {
+  return parseTreatmentTranslation(await json(await fetch('/api/admin/translations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })))
 }

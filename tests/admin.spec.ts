@@ -61,3 +61,30 @@ test('administrator can log out', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: '관리자 로그인' })).toBeVisible()
 })
+
+test('administrator manages treatments, packages, and reviewed AI translations on iPad', async ({ page }) => {
+  const translation = {
+    en: { name: 'Ultherapy', subtitle: 'Precision lifting', description: 'Ultrasound treatment.', benefits: ['Firmness', 'Jawline'], candidate: 'For firmness concerns', packageLabels: ['300 shots', '600 shots'] },
+    ja: { name: 'ウルセラ', subtitle: '精密リフト', description: '超音波施術です。', benefits: ['弾力', '輪郭'], candidate: '弾力が気になる方', packageLabels: ['300ショット', '600ショット'] },
+    zh: { name: '超声刀', subtitle: '精准提升', description: '超声波项目。', benefits: ['弹性', '轮廓'], candidate: '适合关注弹性的人群', packageLabels: ['300发', '600发'] },
+  }
+  await page.route('**/api/admin/session', route => route.fulfill({ status: 204 }))
+  await page.route('**/api/admin/config', route => route.fulfill({ json: { draft: null, published: { version: 1, status: 'published', config: defaultAppConfig } } }))
+  await page.route('**/api/admin/translations', route => route.fulfill({ json: translation }))
+  await page.setViewportSize({ width: 1194, height: 834 })
+  await page.goto('/admin')
+  await page.getByLabel('관리자 비밀번호').fill('test-password')
+  await page.getByRole('button', { name: '로그인' }).click()
+  await page.getByRole('button', { name: '시술·패키지' }).click()
+
+  await expect(page.getByRole('heading', { name: '시술·패키지' })).toBeVisible()
+  await page.getByRole('button', { name: 'AI 번역 추천' }).click()
+  await expect(page.getByText('Ultherapy', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '번역 적용' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.screenshot({ path: '/tmp/treatment-settings-landscape.png', fullPage: true })
+
+  await page.setViewportSize({ width: 834, height: 1194 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.screenshot({ path: '/tmp/treatment-settings-portrait.png', fullPage: true })
+})

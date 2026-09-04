@@ -28,6 +28,7 @@ const surveyStepSchema = z.object({
 
 const treatmentSchema = z.object({
   id: z.string().trim().min(1),
+  visible: z.boolean().default(true),
   category: z.enum(['lifting', 'skin', 'contour', 'body']),
   name: localizedTextSchema,
   subtitle: localizedTextSchema,
@@ -91,7 +92,7 @@ function initialRecommendations(): RecommendationMap {
 export const defaultAppConfig: AppConfig = {
   schemaVersion: 1,
   surveySteps,
-  treatments,
+  treatments: treatments.map(item => ({ ...item, visible: true })),
   recommendations: initialRecommendations(),
   globalOrder: [...treatments].sort((a, b) => a.order - b.order).map(item => item.id),
 }

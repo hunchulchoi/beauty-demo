@@ -6,6 +6,7 @@ import { ConfigConflictError } from './config-repository'
 import { createApi, type ApiRepository } from './app'
 import type { ConsultationSummaryInput, SummaryGenerationResult } from './consultation-summary'
 import type { AdminSession, StoredConfig } from './types'
+import type { TreatmentTranslationInput, TreatmentTranslation } from '../src/shared/treatment-translation'
 
 class FakeRepository implements ApiRepository {
   published: StoredConfig | null = null
@@ -59,7 +60,16 @@ class FakeSummaryProvider {
   }
 }
 
-function setup(repository = new FakeRepository(), uploadAsset?: Parameters<typeof createApi>[0]['uploadAsset'], selectionRepository = new FakeSelectionRepository(), summaryProvider = new FakeSummaryProvider()) {
+class FakeTranslationProvider {
+  inputs: TreatmentTranslationInput[] = []
+  async translate(input: TreatmentTranslationInput): Promise<TreatmentTranslation> {
+    this.inputs.push(input)
+    const translated = { name: 'Translated', subtitle: 'Subtitle', description: 'Description', benefits: ['Benefit'], candidate: 'Candidate', packageLabels: ['Package'] }
+    return { en: translated, ja: translated, zh: translated }
+  }
+}
+
+function setup(repository = new FakeRepository(), uploadAsset?: Parameters<typeof createApi>[0]['uploadAsset'], selectionRepository = new FakeSelectionRepository(), summaryProvider = new FakeSummaryProvider(), translationProvider = new FakeTranslationProvider()) {
   return {
     repository,
     app: createApi({
@@ -69,12 +79,14 @@ function setup(repository = new FakeRepository(), uploadAsset?: Parameters<typeo
       allowedOrigin: 'https://eclat-demo.devfor.link',
       selectionRepository,
       summaryProvider,
+      translationProvider,
       consultationNumberSecret: 'c'.repeat(32),
       now: () => new Date('2030-01-01T00:00:00Z'),
       uploadAsset,
     }),
     selectionRepository,
     summaryProvider,
+    translationProvider,
   }
 }
 
@@ -185,5 +197,18 @@ describe('configuration API', () => {
     expect(response.status).toBe(200)
     expect(response.body).toEqual(statistics)
     expect((await request(app).get('/api/admin/statistics?range=year').set('Cookie', cookie)).status).toBe(400)
+  })
+
+  it('protects treatment translation and returns provider suggestions without storing them', async () => {
+    const { app, translationProvider } = setup()
+    const body = { name: '울쎄라', subtitle: '탄력', description: '설명', benefits: ['효과'], candidate: '추천 대상', packageLabels: ['300샷'] }
+    expect((await request(app).post('/api/admin/translations').send(body)).status).toBe(401)
+    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
+    const cookie = login.headers['set-cookie'][0].split(';')[0]
+    const response = await request(app).post('/api/admin/translations').set('Cookie', cookie).send(body)
+
+    expect(response.status).toBe(200)
+    expect(response.body.en.name).toBe('Translated')
+    expect(translationProvider.inputs).toEqual([body])
   })
 })

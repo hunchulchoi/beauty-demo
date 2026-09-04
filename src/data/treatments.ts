@@ -53,7 +53,7 @@ type Seed = {
 const make = (s: Seed): Treatment => {
   const override = localizedOverrides[s.id]
   return {
-    id: s.id, category: s.category, order: s.order, name: t(s.name, s.name, s.name, s.name),
+    id: s.id, visible: true, category: s.category, order: s.order, name: t(s.name, s.name, s.name, s.name),
     subtitle: override?.subtitle ?? s.sub,
     description: override?.description ?? s.desc,
     benefits: s.benefits,

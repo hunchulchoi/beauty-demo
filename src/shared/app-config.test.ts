@@ -13,6 +13,13 @@ describe('managed app configuration', () => {
     expect(defaultAppConfig.surveySteps).toHaveLength(2)
   })
 
+  it('keeps legacy treatments visible when the visibility field is absent', () => {
+    const legacy = structuredClone(defaultAppConfig) as unknown as { treatments: Array<Record<string, unknown>> }
+    delete legacy.treatments[0].visible
+
+    expect(parseAppConfig(legacy).treatments[0].visible).toBe(true)
+  })
+
   it.each([
     ['duplicate treatment id', (config: typeof defaultAppConfig) => { config.treatments[1].id = config.treatments[0].id }],
     ['missing locale value', (config: typeof defaultAppConfig) => { config.treatments[0].name.zh = '' }],

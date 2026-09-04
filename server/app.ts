@@ -7,6 +7,8 @@ import { ConfigConflictError } from './config-repository.js'
 import { deriveConsultationNumber } from './consultation-number.js'
 import type { ResilientSummaryProvider } from './consultation-summary.js'
 import type { AdminSession, StoredConfig } from './types.js'
+import { parseTreatmentTranslationInput } from '../src/shared/treatment-translation.js'
+import type { TreatmentTranslationProvider } from './treatment-translation.js'
 
 export type ApiRepository = {
   getPublished(): Promise<StoredConfig | null>
@@ -33,6 +35,7 @@ type ApiDependencies = {
   uploadAsset?: (file: Express.Multer.File) => Promise<unknown>
   selectionRepository: ApiSelectionRepository
   summaryProvider: Pick<ResilientSummaryProvider, 'generate'>
+  translationProvider: TreatmentTranslationProvider
   consultationNumberSecret: string
 }
 
@@ -43,7 +46,7 @@ function readCookie(request: Request, name: string): string | null {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null
 }
 
-export function createApi({ repository, selectionRepository, summaryProvider, consultationNumberSecret, adminPassword, sessionSecret, allowedOrigin, now = () => new Date(), uploadAsset }: ApiDependencies) {
+export function createApi({ repository, selectionRepository, summaryProvider, translationProvider, consultationNumberSecret, adminPassword, sessionSecret, allowedOrigin, now = () => new Date(), uploadAsset }: ApiDependencies) {
   const app = express()
   const failures = new Map<string, { count: number; resetAt: number }>()
   const selectionRequests = new Map<string, { count: number; resetAt: number }>()
@@ -161,6 +164,16 @@ export function createApi({ repository, selectionRepository, summaryProvider, co
     } catch (error) {
       if (error instanceof ConfigConflictError) return response.status(409).json({ error: 'version_conflict' })
       throw error
+    }
+  })
+
+  app.post('/api/admin/translations', sameOrigin, authenticated, async (request, response) => {
+    try {
+      const input = parseTreatmentTranslationInput(request.body)
+      response.json(await translationProvider.translate(input))
+    } catch (error) {
+      if (error instanceof Error && error.name === 'ZodError') return response.status(400).json({ error: 'invalid_translation_input' })
+      response.status(502).json({ error: 'translation_unavailable' })
     }
   })
 

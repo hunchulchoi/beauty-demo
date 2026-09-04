@@ -110,7 +110,7 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
     <div className="result-actions"><button className="secondary" onClick={() => setScreen('survey')}>← {tr(uiCopy.back, locale)}</button><button className="primary" onClick={() => setScreen('catalog')}>{tr(uiCopy.viewCatalog, locale)} <i aria-hidden="true">→</i></button></div>
   </section>{detail && <Detail item={detail} locale={locale} close={() => setDetail(null)} answers={answers} configVersion={configVersion} submissionKey={submissionKey} selectedTreatmentId={selectedTreatmentId} onSelected={value => { setSelectedTreatmentId(detail.id); setReceipt(value); setDetail(null); setScreen('handoff') }}/>}</main>
 
-  const shown = category === 'all' ? treatments : treatments.filter(item => item.category === category)
+  const shown = treatments.filter(item => item.visible && (category === 'all' || item.category === category))
   return <main className="shell screen-enter"><DemoNotice/><Header/><section className="catalog-page">
     <div className="catalog-heading"><div><p className="eyebrow">{tr(uiCopy.catalogEyebrow, locale)}</p><h1>{tr(uiCopy.catalogTitle, locale)}</h1><p>{tr(uiCopy.catalogBody, locale)}</p></div><button className="secondary" onClick={reset}>{tr(uiCopy.newGuest, locale)}</button></div>
     <nav className="category-tabs">{(['all','lifting','skin','contour','body'] as const).map(value => <button key={value} aria-current={category === value ? 'page' : undefined} onClick={() => setCategory(value)}>{tr(categoryLabels[value], locale)}</button>)}</nav>

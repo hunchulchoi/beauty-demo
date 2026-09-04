@@ -20,7 +20,7 @@ export function rankConfiguredTreatments(answers: Answers, config: AppConfig): T
   }
 
   const globalIndex = new Map(config.globalOrder.map((id, index) => [id, index]))
-  return [...config.treatments].sort((a, b) =>
+  return config.treatments.filter(item => item.visible).sort((a, b) =>
     (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0)
     || (globalIndex.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (globalIndex.get(b.id) ?? Number.MAX_SAFE_INTEGER),
   )

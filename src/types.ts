@@ -31,6 +31,7 @@ export type PricePackage = {
 
 export type Treatment = {
   id: string
+  visible: boolean
   category: TreatmentCategory
   name: LocalizedText
   subtitle: LocalizedText

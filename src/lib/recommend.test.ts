@@ -47,4 +47,12 @@ describe('rankTreatments', () => {
     expect(rankConfiguredTreatments({ concern: ['lifting'] }, config).slice(0, 3).map(item => item.id))
       .toEqual(['body-tight', 'ultherapy-prime', 'thermage-flx'])
   })
+
+  it('never returns archived treatments to customers', () => {
+    const config = structuredClone(defaultAppConfig)
+    config.treatments[0].visible = false
+
+    expect(rankConfiguredTreatments({ concern: ['lifting'] }, config).map(item => item.id))
+      .not.toContain(config.treatments[0].id)
+  })
 })

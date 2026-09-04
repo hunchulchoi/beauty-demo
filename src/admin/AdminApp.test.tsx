@@ -122,4 +122,51 @@ describe('AdminApp', () => {
     expect(screen.getByRole('heading', { name: '관리자 로그인' })).toBeVisible()
     expect(fetchMock.mock.calls[2][1]).toMatchObject({ method: 'DELETE' })
   })
+
+  it('edits packages and archives a treatment in the treatment settings draft', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
+      .mockImplementationOnce(async (_url, init) => Response.json({ version: 3, status: 'draft', config: JSON.parse(init.body).config }))
+    const user = userEvent.setup()
+    render(<AdminApp />)
+    await user.type(screen.getByLabelText('관리자 비밀번호'), 'correct-password')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    await user.click(await screen.findByRole('button', { name: '시술·패키지' }))
+
+    const price = screen.getByLabelText('300샷 가격')
+    await user.clear(price)
+    await user.type(price, '₩990,000')
+    await user.click(screen.getByRole('button', { name: 'Ultherapy Prime 숨기기' }))
+    await user.click(screen.getByRole('button', { name: '초안 저장' }))
+
+    const savedBody = JSON.parse(fetchMock.mock.calls[2][1].body)
+    expect(savedBody.config.treatments[0].prices[0].price).toBe('₩990,000')
+    expect(savedBody.config.treatments[0].visible).toBe(false)
+  })
+
+  it('previews AI translations and applies them only after confirmation', async () => {
+    const suggestion = {
+      en: { name: 'AI English', subtitle: 'English subtitle', description: 'English description', benefits: ['English benefit'], candidate: 'English candidate', packageLabels: ['English package'] },
+      ja: { name: 'AI 日本語', subtitle: '日本語 subtitle', description: '日本語 description', benefits: ['日本語 benefit'], candidate: '日本語 candidate', packageLabels: ['日本語 package'] },
+      zh: { name: 'AI 中文', subtitle: '中文 subtitle', description: '中文 description', benefits: ['中文 benefit'], candidate: '中文 candidate', packageLabels: ['中文 package'] },
+    }
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
+      .mockResolvedValueOnce(Response.json(suggestion))
+      .mockImplementationOnce(async (_url, init) => Response.json({ version: 3, status: 'draft', config: JSON.parse(init.body).config }))
+    const user = userEvent.setup()
+    render(<AdminApp />)
+    await user.type(screen.getByLabelText('관리자 비밀번호'), 'correct-password')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    await user.click(await screen.findByRole('button', { name: '시술·패키지' }))
+    await user.click(screen.getByRole('button', { name: 'AI 번역 추천' }))
+
+    expect(await screen.findByText('AI English')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '번역 적용' }))
+    await user.click(screen.getByRole('button', { name: '초안 저장' }))
+    const savedBody = JSON.parse(fetchMock.mock.calls[3][1].body)
+    expect(savedBody.config.treatments[0].name.en).toBe('AI English')
+  })
 })
