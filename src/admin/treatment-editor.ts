@@ -38,6 +38,9 @@ export function createTreatment(config: AppConfig): { config: AppConfig; treatme
     tags: [],
     order: Math.max(-1, ...config.treatments.map(item => item.order)) + 1,
     image: config.treatments[0]?.image ?? '/assets/treatments/campaign/ultherapy-prime.webp',
+    gallery: [],
+    videos: [],
+    beforeAfter: [],
   }
   return { config: appendTreatment(config, treatment), treatmentId }
 }
@@ -50,7 +53,22 @@ export function duplicateTreatment(config: AppConfig, treatmentId: string): { co
   copy.id = copyId
   copy.name.ko = `${source.name.ko} 복사본`
   copy.order = Math.max(-1, ...config.treatments.map(item => item.order)) + 1
+  copy.gallery = []
+  copy.videos = []
+  copy.beforeAfter = []
   return { config: appendTreatment(config, copy), treatmentId: copyId }
+}
+
+export function moveMediaItem<T>(items: T[], index: number, delta: -1 | 1): T[] {
+  const destination = index + delta
+  if (index < 0 || index >= items.length || destination < 0 || destination >= items.length) return items
+  const moved = [...items]
+  ;[moved[index], moved[destination]] = [moved[destination], moved[index]]
+  return moved
+}
+
+export function removeMediaItem<T>(items: T[], id: string): T[] {
+  return items.filter(item => (item as { id: string }).id !== id)
 }
 
 function updatePrices(config: AppConfig, treatmentId: string, change: (prices: PricePackage[]) => PricePackage[]): AppConfig {

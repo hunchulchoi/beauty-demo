@@ -10,6 +10,13 @@ const localizedTextSchema = z.object({
   zh: z.string().trim().min(1),
 })
 
+const localizedDraftTextSchema = z.object({
+  ko: z.string(),
+  en: z.string(),
+  ja: z.string(),
+  zh: z.string(),
+})
+
 const surveyChoiceSchema = z.object({
   id: z.string().trim().min(1),
   label: localizedTextSchema,
@@ -24,6 +31,36 @@ const surveyStepSchema = z.object({
   title: localizedTextSchema,
   description: localizedTextSchema,
   choices: z.array(surveyChoiceSchema).min(1),
+})
+
+const galleryImageSchema = z.object({
+  id: z.string().trim().min(1),
+  image: z.string().trim().min(1),
+  alt: localizedTextSchema,
+})
+
+const videoSchema = z.object({
+  id: z.string().trim().min(1),
+  provider: z.enum(['youtube', 'vimeo']),
+  url: z.string().trim().min(1),
+  title: localizedTextSchema,
+})
+
+const beforeAfterDraftSchema = z.object({
+  id: z.string().trim().min(1),
+  beforeImage: z.string(),
+  afterImage: z.string(),
+  caption: localizedDraftTextSchema,
+  disclaimer: localizedDraftTextSchema,
+  consentConfirmed: z.boolean().default(false),
+})
+
+const beforeAfterPublishedSchema = beforeAfterDraftSchema.extend({
+  beforeImage: z.string().trim().min(1),
+  afterImage: z.string().trim().min(1),
+  caption: localizedTextSchema,
+  disclaimer: localizedTextSchema,
+  consentConfirmed: z.literal(true),
 })
 
 const treatmentSchema = z.object({
@@ -42,6 +79,9 @@ const treatmentSchema = z.object({
   tags: z.array(z.string()),
   order: z.number().int(),
   image: z.string().trim().min(1),
+  gallery: z.array(galleryImageSchema).max(10).default([]),
+  videos: z.array(videoSchema).max(5).default([]),
+  beforeAfter: z.array(beforeAfterDraftSchema).max(10).default([]),
 })
 
 const appConfigSchema = z.object({
@@ -63,6 +103,14 @@ const appConfigSchema = z.object({
   }
   if (new Set(config.globalOrder).size !== config.globalOrder.length || config.globalOrder.some(id => !treatmentIdSet.has(id))) {
     context.addIssue({ code: 'custom', path: ['globalOrder'], message: 'Global order contains invalid treatment IDs' })
+  }
+  for (const [index, treatment] of config.treatments.entries()) {
+    for (const [field, items] of [['gallery', treatment.gallery], ['videos', treatment.videos], ['beforeAfter', treatment.beforeAfter]] as const) {
+      const ids = items.map(item => item.id)
+      if (new Set(ids).size !== ids.length) {
+        context.addIssue({ code: 'custom', path: ['treatments', index, field], message: `${field} IDs must be unique` })
+      }
+    }
   }
   for (const [choiceId, rankedIds] of Object.entries(config.recommendations)) {
     if (!choiceIds.includes(choiceId) || new Set(rankedIds).size !== rankedIds.length || rankedIds.some(id => !treatmentIdSet.has(id))) {
@@ -99,4 +147,20 @@ export const defaultAppConfig: AppConfig = {
 
 export function parseAppConfig(value: unknown): AppConfig {
   return appConfigSchema.parse(value) as AppConfig
+}
+
+export function parsePublishedAppConfig(value: unknown): AppConfig {
+  const config = parseAppConfig(value)
+  config.treatments.forEach((treatment, treatmentIndex) => {
+    treatment.beforeAfter.forEach((set, setIndex) => {
+      const result = beforeAfterPublishedSchema.safeParse(set)
+      if (!result.success) {
+        throw new z.ZodError(result.error.issues.map(issue => ({
+          ...issue,
+          path: ['treatments', treatmentIndex, 'beforeAfter', setIndex, ...issue.path],
+        })))
+      }
+    })
+  })
+  return config
 }

@@ -29,6 +29,28 @@ export type PricePackage = {
   price: string
 }
 
+export type TreatmentGalleryImage = {
+  id: string
+  image: string
+  alt: LocalizedText
+}
+
+export type TreatmentVideo = {
+  id: string
+  provider: 'youtube' | 'vimeo'
+  url: string
+  title: LocalizedText
+}
+
+export type BeforeAfterSet = {
+  id: string
+  beforeImage: string
+  afterImage: string
+  caption: LocalizedText
+  disclaimer: LocalizedText
+  consentConfirmed: boolean
+}
+
 export type Treatment = {
   id: string
   visible: boolean
@@ -45,6 +67,9 @@ export type Treatment = {
   tags: string[]
   order: number
   image: string
+  gallery: TreatmentGalleryImage[]
+  videos: TreatmentVideo[]
+  beforeAfter: BeforeAfterSet[]
 }
 
 export type Answers = Partial<Record<SurveyStep['id'], string[]>>
