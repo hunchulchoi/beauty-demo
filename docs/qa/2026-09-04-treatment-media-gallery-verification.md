@@ -38,16 +38,17 @@ Playwright에서 인증 API와 업로드 API를 가로채 다음 흐름을 재�
 - 닫기 버튼은 두 viewport에서 44×44px 이상이며, 영상 재생 후에도 닫기 버튼 focus를 되찾을 수 있었다.
 - 긴 다국어 안내 문구가 있는 관리자 미디어 편집 화면에서도 가로 overflow가 발생하지 않았다.
 
-캡처 파일:
+캡처 파일(저장소에 포함):
 
-- `/tmp/qa-treatment-media-admin-1194x834.png`
-- `/tmp/qa-treatment-media-admin-834x1194.png`
-- `test-results/qa-treatment-media-customer-1194x834.png`
-- `test-results/qa-treatment-media-customer-834x1194.png`
+- `docs/qa/evidence/treatment-media-gallery/admin-1194x834.png`
+- `docs/qa/evidence/treatment-media-gallery/admin-834x1194.png`
+- `docs/qa/evidence/treatment-media-gallery/customer-1194x834.png`
+- `docs/qa/evidence/treatment-media-gallery/customer-834x1194.png`
+
+재생성 명령: `npx playwright test tests/admin.spec.ts -g "administrator publishes uploaded media"` 및 `npx playwright test tests/mvp.spec.ts -g "customer media detail"` (두 테스트가 지정 경로의 PNG를 갱신한다).
 
 시각 점검에서 텍스트 줄바꿈, 대표 이미지 crop, 고정 비교 폭, 영상 click-to-load 커버, 최대 개수 disabled 상태, focus 표시, 44px touch target을 확인했다. 초기 캡처에서 가짜 업로드 URL이 깨져 보이는 테스트 fixture 문제를 발견해 시드·업로드 이미지 응답을 가로채도록 보완한 뒤 관리자 시나리오를 한 번 재실행했고 통과했다.
 
 ## 업로드/보존 경계
 
 자동화 시나리오는 `gallery`, `before`, `after` purpose를 전달한다. 실제 서버 계약은 JPEG/PNG/WebP와 10MB 제한을 모든 purpose에 적용하며, 미디어 제거는 설정 참조만 제거하고 MinIO 객체를 삭제하지 않는다.
-

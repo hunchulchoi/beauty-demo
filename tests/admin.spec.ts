@@ -135,9 +135,11 @@ test('administrator publishes uploaded media and the customer sees it in the ful
   })
   await page.route('**/api/admin/assets', async route => {
     const postData = route.request().postData() ?? ''
-    const purpose = ['gallery', 'before', 'after'].find(value => postData.includes(value))
-    expect(purpose).toBeTruthy()
-    uploadPurposes.push(purpose!)
+    const purpose = postData.match(/(?:^|\r\n)Content-Disposition: form-data; name="purpose"\r\n\r\n([^\r\n]*)\r\n/)?.[1]
+    const filename = postData.match(/(?:^|\r\n)Content-Disposition: form-data; name="image"; filename="([^"]+)"/)?.[1]
+    expect(['gallery', 'before', 'after']).toContain(purpose)
+    expect(filename).toMatch(/^image-[a-d]\.webp$/)
+    uploadPurposes.push(purpose as string)
     await route.fulfill({ json: { publicUrl: `/uploaded-${purpose}-${uploadPurposes.length}.webp` } })
   })
   await page.route('**/{seed-gallery-*.jpg,uploaded-*.webp}', route => route.fulfill({
@@ -153,8 +155,8 @@ test('administrator publishes uploaded media and the customer sees it in the ful
   await page.getByRole('button', { name: '시술·패키지' }).click()
 
   await page.getByLabel('갤러리 이미지 추가').setInputFiles([
-    { name: 'gallery-one.webp', mimeType: 'image/webp', buffer: Buffer.from('gallery-one') },
-    { name: 'gallery-two.webp', mimeType: 'image/webp', buffer: Buffer.from('gallery-two') },
+    { name: 'image-a.webp', mimeType: 'image/webp', buffer: Buffer.from('image-a') },
+    { name: 'image-b.webp', mimeType: 'image/webp', buffer: Buffer.from('image-b') },
   ])
   await expect(page.getByText('10 / 10')).toBeVisible()
   await expect(page.getByLabel('갤러리 이미지 추가')).toBeDisabled()
@@ -163,10 +165,15 @@ test('administrator publishes uploaded media and the customer sees it in the ful
   await page.getByLabel('영상 제목').fill('상담 전 시술 소개')
   await page.getByRole('button', { name: '영상 추가' }).click()
   await expect(page.getByText('YouTube', { exact: true })).toBeVisible()
+  const providerLabel = page.locator('.video-provider strong').first()
+  await expect(providerLabel).toHaveText('YouTube')
+  const providerBounds = await providerLabel.boundingBox()
+  expect(providerBounds?.width).toBeGreaterThanOrEqual(64)
+  await expect(providerLabel).toHaveCSS('white-space', 'nowrap')
 
   await page.getByRole('button', { name: 'Before & After 세트 추가' }).click()
-  await page.getByLabel('세트 1 Before 이미지').setInputFiles({ name: 'before.webp', mimeType: 'image/webp', buffer: Buffer.from('before') })
-  await page.getByLabel('세트 1 After 이미지').setInputFiles({ name: 'after.webp', mimeType: 'image/webp', buffer: Buffer.from('after') })
+  await page.getByLabel('세트 1 Before 이미지').setInputFiles({ name: 'image-c.webp', mimeType: 'image/webp', buffer: Buffer.from('image-c') })
+  await page.getByLabel('세트 1 After 이미지').setInputFiles({ name: 'image-d.webp', mimeType: 'image/webp', buffer: Buffer.from('image-d') })
   for (const [language, caption, disclaimer] of [
     ['한국어', '개인별 상태를 고려한 사례입니다', '촬영 조건과 결과는 개인마다 다를 수 있습니다'],
     ['English', 'An individualized reference case', 'Conditions and results vary by individual'],
@@ -179,11 +186,11 @@ test('administrator publishes uploaded media and the customer sees it in the ful
   }
   await page.getByLabel('세트 1 사용 동의 확인').check()
   await expect(page.getByText('게시 준비됨')).toBeVisible()
-  await page.screenshot({ path: '/tmp/qa-treatment-media-admin-1194x834.png', fullPage: true })
+  await page.screenshot({ path: 'docs/qa/evidence/treatment-media-gallery/admin-1194x834.png', fullPage: true })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.setViewportSize({ width: 834, height: 1194 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await page.screenshot({ path: '/tmp/qa-treatment-media-admin-834x1194.png', fullPage: true })
+  await page.screenshot({ path: 'docs/qa/evidence/treatment-media-gallery/admin-834x1194.png', fullPage: true })
   await page.setViewportSize({ width: 1194, height: 834 })
 
   await page.getByRole('button', { name: '초안 저장' }).click()
@@ -206,6 +213,7 @@ test('administrator publishes uploaded media and the customer sees it in the ful
   const detail = page.getByRole('dialog')
   await expect(detail).toBeVisible()
   await expect(detail).toHaveClass(/detail--fullscreen/)
+  await page.waitForTimeout(750)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   expect(await detail.evaluate(element => {
     const rect = element.getBoundingClientRect()

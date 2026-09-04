@@ -260,6 +260,6 @@ test('customer media detail is full-size, accessible, and contained at iPad targ
     expect(beforeBox?.width).toBeCloseTo(afterBox?.width ?? 0, 0)
     expect(closeBox?.width).toBeGreaterThanOrEqual(44)
     expect(closeBox?.height).toBeGreaterThanOrEqual(44)
-    await page.screenshot({ path: `test-results/qa-treatment-media-customer-${viewport.width}x${viewport.height}.png`, fullPage: true })
+    await page.screenshot({ path: `docs/qa/evidence/treatment-media-gallery/customer-${viewport.width}x${viewport.height}.png`, fullPage: true })
   }
 })
