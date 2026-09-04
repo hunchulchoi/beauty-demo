@@ -50,6 +50,24 @@ test('treatment detail rises from the bottom', async ({ page }) => {
   expect(motion.centerOffset).toBeLessThan(2)
 })
 
+test('treatment detail overlays the persistent demo notice', async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1194 })
+  await page.goto('/')
+  await page.getByRole('button', { name: '시작하기' }).click()
+  await page.getByRole('checkbox', { name: /리프팅/ }).click()
+  await page.getByRole('button', { name: '다음' }).click()
+  await page.getByRole('checkbox', { name: /탄력 개선/ }).click()
+  await page.getByRole('button', { name: '추천 결과 보기' }).click()
+  await page.getByRole('button', { name: /상세 보기/ }).first().click()
+
+  const layers = await page.evaluate(() => ({
+    backdrop: Number(getComputedStyle(document.querySelector('.dialog-backdrop')!).zIndex),
+    notice: Number(getComputedStyle(document.querySelector('.demo-notice')!).zIndex),
+  }))
+  expect(layers.backdrop).toBeGreaterThan(layers.notice)
+  await expect(page.getByRole('button', { name: '닫기' })).toBeVisible()
+})
+
 test('screen and cards use a relaxed transition pace', async ({ page }) => {
   await page.setViewportSize({ width: 834, height: 1194 })
   await page.goto('/')

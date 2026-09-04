@@ -55,11 +55,11 @@ export default function TreatmentMedia({ treatment, locale }: { treatment: Treat
     {activeGallery && <section className="treatment-media-section treatment-gallery" aria-labelledby="treatment-gallery-title">
       <h3 id="treatment-gallery-title">{labels.gallery}</h3>
       <figure className="treatment-gallery-active">
-        <img src={activeGallery.image} alt={localizeMediaLabel(activeGallery.alt, locale)} />
+        <img src={activeGallery.image} alt={localizeMediaLabel(activeGallery.alt, locale)} loading="eager" decoding="async" />
       </figure>
       {treatment.gallery.length > 1 && <ul className="treatment-gallery-thumbnails" aria-label={labels.gallery}>
         {treatment.gallery.map((image, index) => <li key={image.id}><button type="button" className="treatment-gallery-thumbnail" aria-label={labels.viewImage(index)} aria-pressed={activeGallery.id === image.id} onClick={() => setActiveGalleryId(image.id)}>
-          <img src={image.image} alt="" />
+          <img src={image.image} alt="" loading="lazy" decoding="async" />
           <span className="sr-only">{localizeMediaLabel(image.alt, locale)}</span>
         </button></li>)}
       </ul>}
@@ -90,8 +90,8 @@ export default function TreatmentMedia({ treatment, locale }: { treatment: Treat
           const disclaimer = localizeMediaLabel(comparison.disclaimer, locale)
           return <figure className="treatment-comparison" key={comparison.id}>
             <div className="treatment-comparison-images">
-              <div><span>{labels.before}</span><img src={comparison.beforeImage} alt={`${caption} — ${labels.before}`} /></div>
-              <div><span>{labels.after}</span><img src={comparison.afterImage} alt={`${caption} — ${labels.after}`} /></div>
+              <div><span>{labels.before}</span><img src={comparison.beforeImage} alt={`${caption} — ${labels.before}`} loading="lazy" decoding="async" /></div>
+              <div><span>{labels.after}</span><img src={comparison.afterImage} alt={`${caption} — ${labels.after}`} loading="lazy" decoding="async" /></div>
             </div>
             <figcaption><strong>{caption}</strong><small>{disclaimer}</small>{readyBeforeAfter.length > 1 && <span className="sr-only">{index + 1}</span>}</figcaption>
           </figure>

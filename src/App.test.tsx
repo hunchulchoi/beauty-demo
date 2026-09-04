@@ -190,6 +190,12 @@ describe('consultation journey', () => {
     await user.click(screen.getByRole('button', { name: '두 번째 이미지 보기' }))
 
     expect(screen.getByRole('img', { name: '두 번째 시술 사진' })).toHaveAttribute('src', '/gallery-2.jpg')
+    expect(screen.getByRole('img', { name: '두 번째 시술 사진' })).toHaveAttribute('loading', 'eager')
+    expect(screen.getByRole('img', { name: '두 번째 시술 사진' })).toHaveAttribute('decoding', 'async')
+    document.querySelectorAll('.treatment-gallery-thumbnail img').forEach(image => {
+      expect(image).toHaveAttribute('loading', 'lazy')
+      expect(image).toHaveAttribute('decoding', 'async')
+    })
     expect(screen.queryByTitle('시술 소개 영상')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '시술 소개 영상 재생' }))
     expect(screen.getByTitle('시술 소개 영상')).toHaveAttribute('src', expect.stringContaining('youtube-nocookie.com/embed/dQw4w9WgXcQ'))
@@ -197,5 +203,36 @@ describe('consultation journey', () => {
     expect(screen.getByText('After')).toBeVisible()
     expect(screen.getByText('개인별 결과는 다를 수 있습니다.')).toBeVisible()
     expect(screen.getByText('동일 조명 아래 촬영')).toBeVisible()
+    expect(screen.getByRole('img', { name: /개인별 결과는 다를 수 있습니다\. — Before/ })).toHaveAttribute('loading', 'lazy')
+    expect(screen.getByRole('img', { name: /개인별 결과는 다를 수 있습니다\. — After/ })).toHaveAttribute('loading', 'lazy')
+    expect(screen.getByRole('img', { name: /개인별 결과는 다를 수 있습니다\. — Before/ })).toHaveAttribute('decoding', 'async')
+    expect(screen.getByRole('img', { name: /개인별 결과는 다를 수 있습니다\. — After/ })).toHaveAttribute('decoding', 'async')
+  })
+
+  it('keeps an activated treatment video iframe inside the detail dialog tab loop', async () => {
+    const config = structuredClone(defaultAppConfig)
+    config.treatments[0].subtitle.ko = '영상 포커스 치료'
+    config.treatments[0].gallery = []
+    config.treatments[0].beforeAfter = []
+    config.treatments[0].videos = [{
+      id: 'video-focus', provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      title: { ko: '영상 포커스', en: 'Video focus', ja: '動画フォーカス', zh: '视频焦点' },
+    }]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ source: 'database', version: 6, config })))
+    const user = userEvent.setup()
+    render(<App initialScreen="catalog" />)
+
+    await screen.findByText('영상 포커스 치료')
+    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
+    await user.click(screen.getByRole('button', { name: '영상 포커스 재생' }))
+    const iframe = screen.getByTitle('영상 포커스')
+    const close = screen.getByRole('button', { name: '닫기' })
+
+    iframe.focus()
+    await user.keyboard('{Tab}')
+    expect(close).toHaveFocus()
+    close.focus()
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(iframe).toHaveFocus()
   })
 })
