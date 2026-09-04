@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { localize } from './lib/i18n'
 import { parseTreatmentVideoUrl } from './shared/video-url'
 import type { Locale, Treatment } from './types'
@@ -38,6 +38,8 @@ function localizeMediaLabel(value: Record<Locale, string>, locale: Locale): stri
 export default function TreatmentMedia({ treatment, locale }: { treatment: Treatment, locale: Locale }) {
   const [activeGalleryId, setActiveGalleryId] = useState(treatment.gallery[0]?.id ?? '')
   const [activeVideoIds, setActiveVideoIds] = useState<Set<string>>(() => new Set())
+  const [videoToFocus, setVideoToFocus] = useState<string | null>(null)
+  const iframeRefs = useRef(new Map<string, HTMLIFrameElement>())
   const labels = copy[locale]
   const activeGallery = treatment.gallery.find(item => item.id === activeGalleryId) ?? treatment.gallery[0]
   const validVideos = useMemo(() => treatment.videos.flatMap(video => {
@@ -48,6 +50,12 @@ export default function TreatmentMedia({ treatment, locale }: { treatment: Treat
     }
   }), [treatment.videos])
   const readyBeforeAfter = treatment.beforeAfter.filter(item => item.consentConfirmed && item.beforeImage && item.afterImage)
+
+  useLayoutEffect(() => {
+    if (!videoToFocus) return
+    iframeRefs.current.get(videoToFocus)?.focus()
+    setVideoToFocus(null)
+  }, [videoToFocus])
 
   if (!activeGallery && !validVideos.length && !readyBeforeAfter.length) return null
 
@@ -73,8 +81,8 @@ export default function TreatmentMedia({ treatment, locale }: { treatment: Treat
           const isActive = activeVideoIds.has(video.id)
           return <article className="treatment-video" key={video.id}>
             {isActive
-              ? <iframe title={title} src={parsed.embedUrl} loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="no-referrer" allowFullScreen />
-              : <button type="button" className="treatment-video-cover" aria-label={`${title} ${labels.play}`} onClick={() => setActiveVideoIds(ids => new Set(ids).add(video.id))}>
+              ? <iframe ref={element => { if (element) iframeRefs.current.set(video.id, element); else iframeRefs.current.delete(video.id) }} title={title} src={parsed.embedUrl} tabIndex={0} loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="no-referrer" allowFullScreen />
+              : <button type="button" className="treatment-video-cover" aria-label={`${title} ${labels.play}`} onClick={() => { setVideoToFocus(video.id); setActiveVideoIds(ids => new Set(ids).add(video.id)) }}>
                 <span>{title}</span><small>{labels.play}</small>
               </button>}
           </article>

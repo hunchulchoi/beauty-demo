@@ -16,6 +16,13 @@ import './detail-fullscreen.css'
 
 const tr = (value: LocalizedText, locale: Locale) => localize(value, locale)
 
+const dialogGuardCopy: Record<Locale, { first: string, last: string }> = {
+  ko: { first: '시술 상세의 첫 항목으로 이동', last: '시술 상세의 마지막 항목으로 이동' },
+  en: { first: 'Move to the first treatment detail item', last: 'Move to the last treatment detail item' },
+  ja: { first: '施術詳細の最初の項目に移動', last: '施術詳細の最後の項目に移動' },
+  zh: { first: '转到治疗详情第一项', last: '转到治疗详情最后一项' },
+}
+
 export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const saved = loadProgress(sessionStorage, localStorage)
   const [locale, setLocale] = useState<Locale>(saved?.locale ?? 'ko')
@@ -125,6 +132,7 @@ function Detail({ item, locale, close, answers, configVersion, submissionKey, se
   const dialogRef = useRef<HTMLElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const completeAnswers = Boolean(answers.concern?.length && answers.goal?.length)
+  const guardCopy = dialogGuardCopy[locale]
   useEffect(() => {
     const previousBodyOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -143,7 +151,7 @@ function Detail({ item, locale, close, answers, configVersion, submissionKey, se
       onSelected(receipt); setSelectionStatus('saved')
     } catch { setSelectionStatus('failed') }
   }
-  return <div className="dialog-backdrop dialog-backdrop--detail" onMouseDown={event => event.target === event.currentTarget && close()}><span className="dialog-focus-guard" tabIndex={0} aria-hidden="true" onFocus={() => dialogRef.current && focusDialogEdge(dialogRef.current, 'last')}/><section ref={dialogRef} className="detail detail--fullscreen" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+  return <div className="dialog-backdrop dialog-backdrop--detail" onMouseDown={event => event.target === event.currentTarget && close()}><button type="button" className="dialog-focus-guard" aria-label={guardCopy.last} onFocus={() => dialogRef.current && focusDialogEdge(dialogRef.current, 'last')}/><section ref={dialogRef} className="detail detail--fullscreen" role="dialog" aria-modal="true" aria-labelledby="detail-title">
     <button ref={closeRef} className="dialog-close" onClick={close} aria-label={tr(uiCopy.close, locale)}>×</button><img src={item.image} alt=""/><div className="detail-panel"><div className="detail-copy"><p className="eyebrow">{tr(categoryLabels[item.category], locale)}</p><h2 id="detail-title">{tr(item.name, locale)}</h2><p className="lede">{tr(item.description, locale)}</p>
       <dl><div><dt>{tr(uiCopy.duration, locale)}</dt><dd>{tr(item.duration, locale)}</dd></div><div><dt>{tr(uiCopy.downtime, locale)}</dt><dd>{tr(item.downtime, locale)}</dd></div><div><dt>{tr(uiCopy.pain, locale)}</dt><dd>{tr(item.pain, locale)}</dd></div></dl>
       <TreatmentMedia treatment={item} locale={locale}/>
@@ -154,5 +162,5 @@ function Detail({ item, locale, close, answers, configVersion, submissionKey, se
       {item.prices.map(price => <div className="package" key={price.price}><span>{tr(price.label, locale)}</span><strong>{price.price} <small>KRW</small></strong></div>)}
       <small className="note">{tr(uiCopy.consultationNote, locale)}</small></div>
       {completeAnswers && <div className={`selection-action ${selectionStatus}`} role="status">{selectionStatus === 'saved' ? <strong>{tr(item.name, locale)} {tr(uiCopy.selectedTreatment, locale)}</strong> : <>{selectionStatus === 'failed' && <span>{tr(uiCopy.selectionFailed, locale)}</span>}<button className="primary" disabled={selectionStatus === 'saving'} onClick={() => void select()}>{selectionStatus === 'saving' ? tr(uiCopy.selectingTreatment, locale) : tr(selectionStatus === 'failed' ? uiCopy.retry : uiCopy.selectTreatment, locale)}</button></>}</div>}
-    </div></section><span className="dialog-focus-guard" tabIndex={0} aria-hidden="true" onFocus={() => dialogRef.current && focusDialogEdge(dialogRef.current, 'first')}/></div>
+    </div></section><button type="button" className="dialog-focus-guard" aria-label={guardCopy.first} onFocus={() => dialogRef.current && focusDialogEdge(dialogRef.current, 'first')}/></div>
 }

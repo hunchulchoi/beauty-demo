@@ -82,6 +82,8 @@ describe('consultation journey', () => {
 
     expect(screen.getByRole('dialog')).toHaveClass('detail--fullscreen')
     expect(screen.getByRole('dialog').parentElement).toHaveClass('dialog-backdrop--detail')
+    expect(screen.getByRole('button', { name: '시술 상세의 마지막 항목으로 이동' })).not.toHaveAttribute('aria-hidden')
+    expect(screen.getByRole('button', { name: '시술 상세의 첫 항목으로 이동' })).not.toHaveAttribute('aria-hidden')
     expect(catalog.inert).toBe(true)
     expect(catalog).toHaveAttribute('aria-hidden', 'true')
     expect(document.body).toHaveStyle({ overflow: 'hidden' })
@@ -234,6 +236,7 @@ describe('consultation journey', () => {
     const iframe = screen.getByTitle('영상 포커스')
     const close = screen.getByRole('button', { name: '닫기' })
 
+    expect(iframe).toHaveFocus()
     iframe.focus()
     await user.keyboard('{Tab}')
     expect(close).toHaveFocus()

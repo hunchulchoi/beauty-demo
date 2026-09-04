@@ -124,6 +124,7 @@ test('treatment video focus stays inside an inert catalog dialog and restores on
   await expect(page.locator('.catalog-page')).toHaveAttribute('aria-hidden', 'true')
   await page.getByRole('button', { name: '포커스 영상 재생' }).click()
   const iframe = page.getByTitle('포커스 영상')
+  await expect(iframe).toBeFocused()
   await iframe.focus()
 
   for (let index = 0; index < 6; index++) {
