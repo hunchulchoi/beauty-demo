@@ -47,7 +47,7 @@ Playwright에서 인증 API와 업로드 API를 가로채 다음 흐름을 재�
 
 재생성 명령: `npx playwright test tests/admin.spec.ts -g "administrator publishes uploaded media"` 및 `npx playwright test tests/mvp.spec.ts -g "customer media detail"` (두 테스트가 지정 경로의 PNG를 갱신한다).
 
-시각 점검에서 텍스트 줄바꿈, 대표 이미지 crop, 고정 비교 폭, 영상 click-to-load 커버, 최대 개수 disabled 상태, focus 표시, 44px touch target을 확인했다. 초기 캡처에서 가짜 업로드 URL이 깨져 보이는 테스트 fixture 문제를 발견해 시드·업로드 이미지 응답을 가로채도록 보완한 뒤 관리자 시나리오를 한 번 재실행했고 통과했다.
+시각 점검에서 텍스트 줄바꿈, 대표 이미지 crop, 고정 비교 폭, 영상 click-to-load 커버, 최대 개수 disabled 상태, focus 표시, 44px touch target을 확인했다. 초기 캡처에서 가짜 업로드 URL이 깨져 보이고 YouTube provider명이 한 글자씩 줄바꿈되는 문제를 발견했다. 시드·업로드 이미지 응답을 가로채고 provider 열 너비 및 no-wrap 표시를 보완한 뒤 관리자 시나리오와 고객 미디어 시나리오를 재실행했고 모두 통과했다.
 
 ## 업로드/보존 경계
 
