@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { surveySteps } from '../data/content.js'
 import { treatments } from '../data/treatments.js'
 import type { SurveyStep, Treatment } from '../types.js'
+import { parseTreatmentVideoUrl } from './video-url.js'
 
 const localizedTextSchema = z.object({
   ko: z.string().trim().min(1),
@@ -58,7 +59,19 @@ const videoSchema = z.object({
   provider: z.enum(['youtube', 'vimeo']),
   url: z.string().trim().min(1),
   title: localizedTextSchema,
-})
+}).superRefine((video, context) => {
+  try {
+    const parsed = parseTreatmentVideoUrl(video.url)
+    if (parsed.provider !== video.provider) {
+      context.addIssue({ code: 'custom', path: ['provider'], message: 'Video provider must match URL' })
+    }
+  } catch {
+    context.addIssue({ code: 'custom', path: ['url'], message: 'unsupported_video_url' })
+  }
+}).transform(video => ({
+  ...video,
+  url: parseTreatmentVideoUrl(video.url).canonicalUrl,
+}))
 
 const beforeAfterDraftSchema = z.object({
   id: z.string().trim().min(1),

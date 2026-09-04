@@ -123,6 +123,33 @@ describe('managed app configuration', () => {
   })
 
   it.each([
+    ['rejects a YouTube URL with a mismatched provider', 'vimeo', 'https://youtu.be/dQw4w9WgXcQ'],
+    ['rejects an unsafe video URL in a draft', 'youtube', 'https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ'],
+  ] as const)('%s', (_name, provider, url) => {
+    const invalid = structuredClone(defaultAppConfig)
+    invalid.treatments[0].videos = [{
+      id: 'video-1',
+      provider,
+      url,
+      title: { ko: '영상', en: 'Video', ja: '動画', zh: '视频' },
+    }]
+
+    expect(() => parseAppConfig(invalid)).toThrow()
+  })
+
+  it('normalizes a valid video URL in saved configuration', () => {
+    const draft = structuredClone(defaultAppConfig)
+    draft.treatments[0].videos = [{
+      id: 'video-1',
+      provider: 'youtube',
+      url: 'https://youtu.be/dQw4w9WgXcQ?si=share-token',
+      title: { ko: '영상', en: 'Video', ja: '動画', zh: '视频' },
+    }]
+
+    expect(parseAppConfig(draft).treatments[0].videos[0].url).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+  })
+
+  it.each([
     ['duplicate treatment id', (config: typeof defaultAppConfig) => { config.treatments[1].id = config.treatments[0].id }],
     ['missing locale value', (config: typeof defaultAppConfig) => { config.treatments[0].name.zh = '' }],
     ['dangling treatment reference', (config: typeof defaultAppConfig) => { config.recommendations.lifting = ['missing-treatment'] }],
