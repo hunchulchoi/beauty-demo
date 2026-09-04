@@ -29,6 +29,15 @@ describe('parseTreatmentVideoUrl', () => {
     'https://vimeo.com/123456789/extra',
     'https://vimeo.com//123456789',
     'https://player.vimeo.com/video/123456789',
+    'https://youtube.com/a/../watch?v=dQw4w9WgXcQ',
+    'https://youtube.com/a/%2e%2e/watch?v=dQw4w9WgXcQ',
+    'https://youtube.com/a/%2E./watch?v=dQw4w9WgXcQ',
+    'https://youtube.com\\watch?v=dQw4w9WgXcQ',
+    'https://youtube.com:443/watch?v=dQw4w9WgXcQ',
+    'https://vimeo.com/a/../123456789',
+    'https://vimeo.com/a/%2E%2e/123456789',
+    'https://vimeo.com:443/123456789',
+    'https://youtube.com/watch?v=dQw4w9WgXcQ\n',
   ])('rejects unsupported URL %s', value => {
     expect(() => parseTreatmentVideoUrl(value)).toThrow('unsupported_video_url')
   })

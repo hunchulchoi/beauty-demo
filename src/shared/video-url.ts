@@ -12,6 +12,18 @@ function unsupportedVideoUrl(): never {
   throw new Error('unsupported_video_url')
 }
 
+function hasUnsafeRawUrlSyntax(value: string): boolean {
+  if (/[\\\u0000-\u001F\u007F]/.test(value)) return true
+
+  const parts = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#]*)(\/[^?#]*)?/.exec(value)
+  if (!parts) return false
+
+  const [, authority, rawPath = ''] = parts
+  if (authority.includes(':')) return true
+
+  return rawPath.split('/').some(segment => /^(?:\.|%2e)+$/i.test(segment))
+}
+
 function parseYouTube(url: URL): ParsedTreatmentVideoUrl {
   let videoId: string | null = null
 
@@ -48,6 +60,8 @@ function parseVimeo(url: URL): ParsedTreatmentVideoUrl {
 }
 
 export function parseTreatmentVideoUrl(value: string): ParsedTreatmentVideoUrl {
+  if (hasUnsafeRawUrlSyntax(value)) return unsupportedVideoUrl()
+
   let url: URL
   try {
     url = new URL(value.trim())
