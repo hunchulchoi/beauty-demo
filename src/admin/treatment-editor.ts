@@ -71,6 +71,16 @@ export function removeMediaItem<T>(items: T[], id: string): T[] {
   return items.filter(item => (item as { id: string }).id !== id)
 }
 
+export function createMediaItemId(items: Array<{ id: string }>, prefix: 'gallery' | 'video' | 'before-after'): string {
+  const ids = new Set(items.map(item => item.id))
+  const randomId = globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)
+  const stem = `${prefix}-${randomId}`
+  if (!ids.has(stem)) return stem
+  let suffix = 2
+  while (ids.has(`${stem}-${suffix}`)) suffix += 1
+  return `${stem}-${suffix}`
+}
+
 function updatePrices(config: AppConfig, treatmentId: string, change: (prices: PricePackage[]) => PricePackage[]): AppConfig {
   return { ...config, treatments: config.treatments.map(item => item.id === treatmentId ? { ...item, prices: change(item.prices) } : item) }
 }

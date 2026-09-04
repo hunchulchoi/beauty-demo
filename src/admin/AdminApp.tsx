@@ -5,7 +5,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { localize } from '../lib/i18n'
 import { activateDialogFocus } from '../lib/dialog-focus'
 import { rankConfiguredTreatments } from '../lib/recommend'
-import { defaultAppConfig, type AppConfig } from '../shared/app-config'
+import { defaultAppConfig, parsePublishedAppConfig, type AppConfig } from '../shared/app-config'
 import type { Answers, Treatment } from '../types'
 import { loadAdminConfig, login, logout, publishAdminConfig, saveAdminConfig, uploadTreatmentImage } from './api'
 import { excludeTreatment, moveTreatment, reorderTreatment } from './rule-editor'
@@ -14,6 +14,20 @@ import TreatmentSettings from './TreatmentSettings'
 import './admin.css'
 import './logout.css'
 import './upload.css'
+
+function incompleteComparisonMessage(config: AppConfig): string | null {
+  for (const treatment of config.treatments) {
+    for (const [index, set] of treatment.beforeAfter.entries()) {
+      const missing: string[] = []
+      if (!set.beforeImage) missing.push('Before 이미지')
+      if (!set.afterImage) missing.push('After 이미지')
+      if (!Object.values(set.caption).every(value => value.trim()) || !Object.values(set.disclaimer).every(value => value.trim())) missing.push('모든 언어의 설명과 촬영 조건')
+      if (!set.consentConfirmed) missing.push('이미지 사용 동의 확인')
+      if (missing.length) return `${treatment.name.ko}의 Before & After 세트 ${index + 1}: ${missing.join(', ')}이 필요합니다.`
+    }
+  }
+  return null
+}
 
 function SortableTreatment({ item, index, total, move, exclude, upload }: { item: Treatment; index: number; total: number; move: (delta: -1 | 1) => void; exclude: () => void; upload: (file: File) => void }) {
   const sortable = useSortable({ id: item.id })
@@ -98,6 +112,9 @@ export default function AdminApp() {
   }
   const publish = async () => {
     if (version === null) return
+    const comparisonMessage = incompleteComparisonMessage(config)
+    if (comparisonMessage) { setStatus(comparisonMessage); return }
+    try { parsePublishedAppConfig(config) } catch { setStatus('게시 전 시술 미디어의 이미지와 다국어 문구를 확인해 주세요.'); return }
     setStatus('게시 중…')
     try { const stored = await publishAdminConfig(version); setStatus(`v${stored.version} 게시됨`) } catch { setStatus('게시하지 못했습니다.') }
   }
@@ -120,7 +137,7 @@ export default function AdminApp() {
   const preview = rankConfiguredTreatments({ [step.id]: [optionId] }, config).slice(0, 3)
   return <main className="admin-shell">
     <header className="admin-header"><div><p className="admin-mark">É ÉCLAT</p><span>Configuration Studio</span></div><nav className="admin-view-tabs" aria-label="관리자 메뉴"><button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>추천 설정</button><button aria-current={view === 'treatments' ? 'page' : undefined} onClick={() => setView('treatments')}>시술·패키지</button><button aria-current={view === 'statistics' ? 'page' : undefined} onClick={() => setView('statistics')}>통계</button></nav>{view !== 'statistics' && <div className="admin-save"><span role="status">{status}</span>{view === 'settings' && <button className="test-config" onClick={() => setTesting(true)}>테스트 해보기</button>}<button onClick={save}>초안 저장</button><button className="publish" onClick={publish} disabled={version === null}>게시</button></div>}<button className="admin-logout" onClick={() => void signOut()}>로그아웃</button></header>
-    {view === 'statistics' ? <StatisticsDashboard config={config}/> : view === 'treatments' ? <TreatmentSettings config={config} onChange={next => { setConfig(next); setStatus('저장되지 않은 변경') }} upload={(id, file) => void upload(id, file)} setStatus={setStatus}/> : <>
+    {view === 'statistics' ? <StatisticsDashboard config={config}/> : view === 'treatments' ? <TreatmentSettings config={config} onChange={next => { setConfig(next); setStatus('저장되지 않은 변경') }} upload={async (file, purpose) => (await uploadTreatmentImage(file, purpose)).publicUrl} setStatus={setStatus}/> : <>
     <section className="admin-title"><p className="eyebrow">RECOMMENDATION LOGIC</p><h1>추천 설정</h1><p>선택지마다 고객에게 먼저 보여줄 시술 순서를 정하세요.</p></section>
     <nav className="step-tabs" aria-label="설문 단계">{config.surveySteps.map((item, index) => <button key={item.id} aria-current={stepIndex === index ? 'page' : undefined} onClick={() => chooseStep(index)}>{index + 1}단계</button>)}</nav>
     <div className="admin-workspace">
