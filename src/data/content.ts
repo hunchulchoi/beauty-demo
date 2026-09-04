@@ -46,6 +46,11 @@ export const uiCopy = {
   replaceSelection: text('기존 선택을 이 시술로 변경할까요?', 'Replace your previous selection with this treatment?', '以前の選択をこの施術に変更しますか？', '要将之前的选择更改为此项目吗？'),
   selectionFailed: text('선택을 저장하지 못했습니다.', 'Could not save your selection.', '選択を保存できませんでした。', '未能保存选择。'),
   retry: text('다시 시도', 'Try again', 'もう一度試す', '重试'),
+  handoffEyebrow: text('CONSULTATION READY', 'CONSULTATION READY', 'CONSULTATION READY', 'CONSULTATION READY'),
+  consultationNumber: text('상담번호', 'Consultation number', '相談番号', '咨询编号'),
+  passToStaff: text('상담 직원에게 iPad를 전달해 주세요', 'Please pass the iPad to a staff member', 'iPadを相談スタッフへお渡しください', '请将 iPad 交给咨询人员'),
+  selectedTreatmentLabel: text('선택 시술', 'Selected treatment', '選択した施術', '已选项目'),
+  nextGuest: text('다음 고객', 'Next guest', '次のお客様', '下一位顾客'),
 } as const
 
 export const categoryLabels: Record<TreatmentCategory | 'all', LocalizedText> = {

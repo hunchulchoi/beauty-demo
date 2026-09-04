@@ -1,8 +1,10 @@
+import type { ConsultationReceipt } from './shared/consultation-receipt'
+
 export type Locale = 'ko' | 'en' | 'ja' | 'zh'
 
 export type LocalizedText = Record<Locale, string>
 
-export type Screen = 'welcome' | 'language' | 'survey' | 'results' | 'catalog'
+export type Screen = 'welcome' | 'language' | 'survey' | 'results' | 'catalog' | 'handoff'
 
 export type SurveyChoice = {
   id: string
@@ -47,9 +49,11 @@ export type Treatment = {
 export type Answers = Partial<Record<SurveyStep['id'], string[]>>
 
 export type AppProgress = {
-  version: 1
+  version: 2
   locale: Locale
   screen: Screen
   stepIndex: number
   answers: Answers
+  receipt?: ConsultationReceipt
+  selectedTreatmentId?: string
 }

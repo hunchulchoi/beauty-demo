@@ -5,7 +5,7 @@ import App from './App'
 import { defaultAppConfig } from './shared/app-config'
 
 describe('consultation journey', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
   afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
   it('completes a Korean survey, opens the catalog, and resets', async () => {
@@ -107,9 +107,10 @@ describe('consultation journey', () => {
   })
 
   it('stores one anonymous treatment choice with the completed survey', async () => {
+    const receipt = { id: 'selection-1', consultationNumber: 'EC-7K4M2Q', summarySource: 'remote', summary: { headline: '상담 준비가 완료되었습니다', body: 'Ultherapy Prime 상담 요약입니다.', staffNote: '의료진과 최종 계획을 확인해 주세요.' } }
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(Response.json({ source: 'default', version: 0, config: defaultAppConfig }))
-      .mockResolvedValueOnce(new Response(null, { status: 201 }))
+      .mockResolvedValueOnce(Response.json(receipt, { status: 201 }))
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     render(<App />)
@@ -121,7 +122,10 @@ describe('consultation journey', () => {
     await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
     await user.click(screen.getByRole('button', { name: '이 시술 선택' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Ultherapy Prime 선택이 저장되었습니다')
+    expect(await screen.findByRole('heading', { name: '상담 준비가 완료되었습니다' })).toBeVisible()
+    expect(screen.getByText('EC-7K4M2Q')).toBeVisible()
+    expect(screen.getByText('Ultherapy Prime 상담 요약입니다.')).toBeVisible()
+    expect(screen.getByRole('button', { name: '다음 고객' })).toBeVisible()
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
     const payload = JSON.parse(fetchMock.mock.calls[1][1].body)
     expect(payload.answers).toEqual({ concern: ['lifting'], goal: ['firm'] })
