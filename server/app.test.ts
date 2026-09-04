@@ -1,6 +1,6 @@
 import request from 'supertest'
 import { describe, expect, it, vi } from 'vitest'
-import { defaultAppConfig, type AppConfig } from '../src/shared/app-config'
+import { defaultAppConfig, parsePublishedAppConfig, type AppConfig } from '../src/shared/app-config'
 import type { SelectionStatistics, SelectionSubmission, StatisticsRange } from '../src/shared/selection-analytics'
 import { ConfigConflictError } from './config-repository'
 import { createApi, type ApiRepository } from './app'
@@ -24,6 +24,7 @@ class FakeRepository implements ApiRepository {
   }
   async publish(version: number) {
     if (!this.draft || this.draft.version !== version) throw new ConfigConflictError()
+    parsePublishedAppConfig(this.draft.config)
     this.published = { ...this.draft, status: 'published' }
     return this.published
   }

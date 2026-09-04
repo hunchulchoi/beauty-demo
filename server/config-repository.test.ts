@@ -45,10 +45,34 @@ describe('ConfigRepository', () => {
     }]
     const db = new FakeDb([
       { rows: [] },
+      { rows: [] },
       { rows: [{ version: 7, status: 'draft', config: invalid }] },
     ])
 
     await expect(new ConfigRepository(db).publish(7)).rejects.toHaveProperty('name', 'ZodError')
-    expect(db.statements.at(-1)).toBe('ROLLBACK')
+    expect(db.statements).toEqual([
+      'BEGIN',
+      'SELECT pg_advisory_xact_lock(740051)',
+      expect.stringContaining('ORDER BY version DESC LIMIT 1'),
+      'ROLLBACK',
+    ])
+  })
+
+  it('locks and rechecks the latest draft before rejecting a stale publish request', async () => {
+    const db = new FakeDb([
+      { rows: [] },
+      { rows: [] },
+      { rows: [{ version: 8, status: 'draft', config: defaultAppConfig }] },
+    ])
+
+    await expect(new ConfigRepository(db).publish(7)).rejects.toBeInstanceOf(ConfigConflictError)
+
+    expect(db.statements).toEqual([
+      'BEGIN',
+      'SELECT pg_advisory_xact_lock(740051)',
+      expect.stringContaining('ORDER BY version DESC LIMIT 1'),
+      'ROLLBACK',
+    ])
+    expect(db.statements.join('\n')).not.toContain('UPDATE eclat.app_config_versions SET status')
   })
 })

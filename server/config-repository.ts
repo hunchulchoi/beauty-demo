@@ -69,12 +69,16 @@ export class ConfigRepository {
   async publish(draftVersion: number): Promise<StoredConfig> {
     await this.db.query('BEGIN')
     try {
+      await this.db.query('SELECT pg_advisory_xact_lock(740051)')
+      const latest = await this.db.query<ConfigRow>('SELECT * FROM eclat.app_config_versions ORDER BY version DESC LIMIT 1')
+      const draft = latest.rows[0]
+      if (!draft || Number(draft.version) !== draftVersion || draft.status !== 'draft') throw new ConfigConflictError()
+      parsePublishedAppConfig(draft.config)
       const result = await this.db.query<ConfigRow>(
         `UPDATE eclat.app_config_versions SET status = 'published', published_at = now() WHERE version = $1 AND status = 'draft' RETURNING *`,
         [draftVersion],
       )
       if (!result.rows[0]) throw new ConfigConflictError()
-      parsePublishedAppConfig(result.rows[0].config)
       await this.db.query('COMMIT')
       return stored(result.rows[0])
     } catch (error) {
