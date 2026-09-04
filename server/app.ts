@@ -190,7 +190,15 @@ export function createApi({ repository, selectionRepository, summaryProvider, tr
   })
 
   const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } })
-  app.post('/api/admin/assets', originAllowed, authenticated, imageUpload.single('image'), async (request, response) => {
+  const imageUploadSingle = (request: Request, response: Response, next: NextFunction) => {
+    imageUpload.single('image')(request, response, error => {
+      if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+        return response.status(400).json({ error: 'image_too_large' })
+      }
+      next(error)
+    })
+  }
+  app.post('/api/admin/assets', originAllowed, authenticated, imageUploadSingle, async (request, response) => {
     if (!request.file) return response.status(400).json({ error: 'image_required' })
     if (!isAssetPurpose(request.body?.purpose)) return response.status(400).json({ error: 'invalid_asset_purpose' })
     if (!uploadAsset) return response.status(503).json({ error: 'storage_unavailable' })

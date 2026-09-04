@@ -194,6 +194,23 @@ describe('configuration API', () => {
     expect(response.body).toEqual({ error: 'invalid_asset_purpose' })
   })
 
+  it('rejects an oversized multipart image with the API upload error shape', async () => {
+    const uploadAsset = vi.fn()
+    const { app } = setup(new FakeRepository(), uploadAsset)
+    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
+    const cookie = login.headers['set-cookie'][0].split(';')[0]
+
+    const response = await request(app)
+      .post('/api/admin/assets')
+      .set('Cookie', cookie)
+      .field('purpose', 'gallery')
+      .attach('image', Buffer.alloc(10 * 1024 * 1024 + 1), { filename: 'too-large.webp', contentType: 'image/webp' })
+
+    expect(response.status).toBe(400)
+    expect(response.body).toEqual({ error: 'image_too_large' })
+    expect(uploadAsset).not.toHaveBeenCalled()
+  })
+
   it('returns an upload failure without a false success response when asset metadata persistence fails', async () => {
     const uploadAsset = vi.fn().mockRejectedValue(new Error('database_unavailable'))
     const { app } = setup(new FakeRepository(), uploadAsset)
