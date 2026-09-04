@@ -4,6 +4,8 @@ import { defaultAppConfig, parseAppConfig, type AppConfig } from '../src/shared/
 import { parseSelectionSubmission, type SelectionStatistics, type SelectionSubmission, type StatisticsRange } from '../src/shared/selection-analytics.js'
 import { createSessionToken, hashSessionToken, verifyAdminPassword } from './auth.js'
 import { ConfigConflictError } from './config-repository.js'
+import { deriveConsultationNumber } from './consultation-number.js'
+import type { ResilientSummaryProvider } from './consultation-summary.js'
 import type { AdminSession, StoredConfig } from './types.js'
 
 export type ApiRepository = {
@@ -30,6 +32,8 @@ type ApiDependencies = {
   now?: () => Date
   uploadAsset?: (file: Express.Multer.File) => Promise<unknown>
   selectionRepository: ApiSelectionRepository
+  summaryProvider: Pick<ResilientSummaryProvider, 'generate'>
+  consultationNumberSecret: string
 }
 
 const COOKIE_NAME = 'eclat_admin'
@@ -39,7 +43,7 @@ function readCookie(request: Request, name: string): string | null {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null
 }
 
-export function createApi({ repository, selectionRepository, adminPassword, sessionSecret, allowedOrigin, now = () => new Date(), uploadAsset }: ApiDependencies) {
+export function createApi({ repository, selectionRepository, summaryProvider, consultationNumberSecret, adminPassword, sessionSecret, allowedOrigin, now = () => new Date(), uploadAsset }: ApiDependencies) {
   const app = express()
   const failures = new Map<string, { count: number; resetAt: number }>()
   const selectionRequests = new Map<string, { count: number; resetAt: number }>()
@@ -87,9 +91,25 @@ export function createApi({ repository, selectionRepository, adminPassword, sess
       if (!config) return response.status(400).json({ error: 'invalid_config_version' })
       const choices = new Map(config.surveySteps.map(step => [step.id, new Set(step.choices.map(choice => choice.id))]))
       const validAnswers = (['concern', 'goal'] as const).every(step => submission.answers[step].every(id => choices.get(step)?.has(id)))
-      if (!validAnswers || !config.treatments.some(item => item.id === submission.treatmentId)) return response.status(400).json({ error: 'invalid_selection_reference' })
+      const treatment = config.treatments.find(item => item.id === submission.treatmentId)
+      if (!validAnswers || !treatment) return response.status(400).json({ error: 'invalid_selection_reference' })
       const stored = await selectionRepository.upsert(submission, now())
-      return response.status(stored.created ? 201 : 200).json({ id: stored.id })
+      const labels = (stepId: 'concern' | 'goal') => {
+        const step = config.surveySteps.find(item => item.id === stepId)!
+        return submission.answers[stepId].map(id => step.choices.find(choice => choice.id === id)!.label[submission.locale])
+      }
+      const consultationNumber = deriveConsultationNumber(submission.submissionKey, consultationNumberSecret)
+      const generated = await summaryProvider.generate({
+        consultationNumber,
+        locale: submission.locale,
+        concerns: labels('concern'),
+        goals: labels('goal'),
+        treatment: {
+          name: treatment.name[submission.locale], subtitle: treatment.subtitle[submission.locale],
+          duration: treatment.duration[submission.locale], downtime: treatment.downtime[submission.locale], pain: treatment.pain[submission.locale],
+        },
+      })
+      return response.status(stored.created ? 201 : 200).json({ id: stored.id, consultationNumber, summary: generated.summary, summarySource: generated.source })
     } catch {
       return response.status(400).json({ error: 'invalid_selection' })
     }

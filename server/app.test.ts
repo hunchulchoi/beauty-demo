@@ -4,6 +4,7 @@ import { defaultAppConfig, type AppConfig } from '../src/shared/app-config'
 import type { SelectionStatistics, SelectionSubmission, StatisticsRange } from '../src/shared/selection-analytics'
 import { ConfigConflictError } from './config-repository'
 import { createApi, type ApiRepository } from './app'
+import type { ConsultationSummaryInput, SummaryGenerationResult } from './consultation-summary'
 import type { AdminSession, StoredConfig } from './types'
 
 class FakeRepository implements ApiRepository {
@@ -50,7 +51,15 @@ class FakeSelectionRepository {
   async getStatistics(_range: StatisticsRange) { return statistics }
 }
 
-function setup(repository = new FakeRepository(), uploadAsset?: Parameters<typeof createApi>[0]['uploadAsset'], selectionRepository = new FakeSelectionRepository()) {
+class FakeSummaryProvider {
+  inputs: ConsultationSummaryInput[] = []
+  async generate(input: ConsultationSummaryInput): Promise<SummaryGenerationResult> {
+    this.inputs.push(input)
+    return { source: 'remote', summary: { headline: '상담 준비 완료', body: `${input.treatment.name} 상담 요약`, staffNote: '의료진과 확인해 주세요.' } }
+  }
+}
+
+function setup(repository = new FakeRepository(), uploadAsset?: Parameters<typeof createApi>[0]['uploadAsset'], selectionRepository = new FakeSelectionRepository(), summaryProvider = new FakeSummaryProvider()) {
   return {
     repository,
     app: createApi({
@@ -59,10 +68,13 @@ function setup(repository = new FakeRepository(), uploadAsset?: Parameters<typeo
       sessionSecret: 'a-session-secret-at-least-32-characters',
       allowedOrigin: 'https://eclat-demo.devfor.link',
       selectionRepository,
+      summaryProvider,
+      consultationNumberSecret: 'c'.repeat(32),
       now: () => new Date('2030-01-01T00:00:00Z'),
       uploadAsset,
     }),
     selectionRepository,
+    summaryProvider,
   }
 }
 
@@ -123,7 +135,7 @@ describe('configuration API', () => {
   })
 
   it('stores a valid anonymous choice and updates duplicate submissions', async () => {
-    const { app, selectionRepository } = setup()
+    const { app, selectionRepository, summaryProvider } = setup()
     const body = {
       submissionKey: '123e4567-e89b-42d3-a456-426614174000', configVersion: 0, locale: 'ko',
       answers: { concern: ['lifting'], goal: ['firm'] }, treatmentId: 'ultherapy-prime',
@@ -133,6 +145,23 @@ describe('configuration API', () => {
     expect(created.status).toBe(201)
     expect(updated.status).toBe(200)
     expect(selectionRepository.submissions).toHaveLength(1)
+    expect(created.body).toEqual(expect.objectContaining({
+      id: 'selection-1', consultationNumber: expect.stringMatching(/^EC-/), summarySource: 'remote',
+      summary: expect.objectContaining({ body: expect.stringContaining('Ultherapy Prime') }),
+    }))
+    expect(updated.body.consultationNumber).toBe(created.body.consultationNumber)
+    expect(summaryProvider.inputs[0]).toEqual(expect.objectContaining({
+      locale: 'ko', concerns: ['리프팅'], goals: ['탄력 개선'], treatment: expect.objectContaining({ name: 'Ultherapy Prime' }),
+    }))
+    expect(JSON.stringify(summaryProvider.inputs)).not.toMatch(/submissionKey|phone|birthDate/)
+  })
+
+  it.each([{ name: '홍길동' }, { phone: '01012345678' }, { birthDate: '1990-01-01' }])('rejects personal-information fields', async extra => {
+    const response = await request(setup().app).post('/api/public/selections').send({
+      submissionKey: '123e4567-e89b-42d3-a456-426614174000', configVersion: 0, locale: 'ko',
+      answers: { concern: ['lifting'], goal: ['firm'] }, treatmentId: 'ultherapy-prime', ...extra,
+    })
+    expect(response.status).toBe(400)
   })
 
   it.each([
