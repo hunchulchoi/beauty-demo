@@ -6,7 +6,7 @@ import { clearProgress, loadProgress, saveProgress } from './lib/persistence'
 import { rankConfiguredTreatments } from './lib/recommend'
 import { loadRuntimeConfig } from './lib/runtime-config'
 import { submitSelection } from './lib/selection-api'
-import { loadSubmissionKey, resetSubmissionKey } from './lib/selection-state'
+import { clearSubmissionKey, loadSubmissionKey, resetSubmissionKey } from './lib/selection-state'
 import { defaultAppConfig } from './shared/app-config'
 import type { ConsultationReceipt } from './shared/consultation-receipt'
 import type { Answers, Locale, LocalizedText, Screen, Treatment, TreatmentCategory } from './types'
@@ -25,7 +25,7 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const [languageMenu, setLanguageMenu] = useState(false)
   const [config, setConfig] = useState(defaultAppConfig)
   const [configVersion, setConfigVersion] = useState(0)
-  const [submissionKey, setSubmissionKey] = useState(() => loadSubmissionKey(localStorage))
+  const [submissionKey, setSubmissionKey] = useState(() => { clearSubmissionKey(localStorage); return loadSubmissionKey(sessionStorage) })
   const [selectedTreatmentId, setSelectedTreatmentId] = useState<string | null>(saved?.selectedTreatmentId ?? null)
   const [receipt, setReceipt] = useState<ConsultationReceipt | null>(saved?.receipt ?? null)
   const { surveySteps, treatments } = config
@@ -38,7 +38,7 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const selectedLabels = surveySteps.flatMap(step => step.choices.filter(choice => answers[step.id]?.includes(choice.id)).map(choice => tr(choice.label, locale)))
   const recommendedIds = new Set(ranked.slice(0, 3).map(item => item.id))
   const reset = () => {
-    clearProgress(sessionStorage, localStorage); setSubmissionKey(resetSubmissionKey(localStorage)); setSelectedTreatmentId(null); setReceipt(null); setLocale('ko'); setScreen('welcome'); setStepIndex(0); setAnswers({}); setDetail(null); setCategory('all')
+    clearProgress(sessionStorage, localStorage); clearSubmissionKey(localStorage); setSubmissionKey(resetSubmissionKey(sessionStorage)); setSelectedTreatmentId(null); setReceipt(null); setLocale('ko'); setScreen('welcome'); setStepIndex(0); setAnswers({}); setDetail(null); setCategory('all')
   }
   const DemoNotice = () => <aside className="demo-notice">{tr(uiCopy.demoNotice, locale)}</aside>
   const Header = ({ progress }: { progress?: number }) => <header className="app-header">

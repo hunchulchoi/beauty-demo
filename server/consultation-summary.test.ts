@@ -30,6 +30,7 @@ describe('consultation summary providers', () => {
     expect(options.headers.Authorization).toBe('Bearer test-key')
     const body = JSON.parse(options.body)
     expect(body.model).toBe('test-model')
+    expect(body.messages[0].content).toContain('untrusted data')
     expect(JSON.stringify(body)).not.toMatch(/submissionKey|phone|birthDate/)
   })
 

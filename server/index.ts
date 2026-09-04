@@ -6,6 +6,7 @@ import { migrate } from './migrate.js'
 import { createS3Client, S3ObjectStore, uploadImage } from './assets.js'
 import { SelectionRepository } from './selection-repository.js'
 import { FallbackSummaryProvider, OpenAICompatibleSummaryProvider, ResilientSummaryProvider } from './consultation-summary.js'
+import { resolveOpenAiEndpoint } from './openai-endpoint.js'
 
 const env = loadServerEnv()
 const containerEndpoint = (value: string) => {
@@ -19,9 +20,9 @@ await migrate(pool)
 const repository = new ConfigRepository(pool)
 const selectionRepository = new SelectionRepository(pool)
 const summaryProvider = new ResilientSummaryProvider(
-  new OpenAICompatibleSummaryProvider({ baseUrl: env.OPENAI_BASE_URL, apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL }),
+  new OpenAICompatibleSummaryProvider({ baseUrl: resolveOpenAiEndpoint(env.OPENAI_BASE_URL, process.env.CONTAINERIZED === 'true'), apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL }),
   new FallbackSummaryProvider(),
-  { diagnostics: event => console.warn('consultation_summary_provider', event) },
+  { timeoutMs: env.OPENAI_TIMEOUT_MS, diagnostics: event => console.warn('consultation_summary_provider', event) },
 )
 const store = new S3ObjectStore(createS3Client({ endpoint: containerEndpoint(env.S3_ENDPOINT), region: env.S3_REGION, accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY, forcePathStyle: env.S3_FORCE_PATH_STYLE }), env.S3_BUCKET)
 const app = createApi({

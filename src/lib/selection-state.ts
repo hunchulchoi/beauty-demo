@@ -13,3 +13,7 @@ export function resetSubmissionKey(storage: Storage, randomUUID: () => string = 
   storage.setItem(SUBMISSION_KEY, created)
   return created
 }
+
+export function clearSubmissionKey(storage: Storage): void {
+  storage.removeItem(SUBMISSION_KEY)
+}

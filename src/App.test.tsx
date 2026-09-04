@@ -126,6 +126,8 @@ describe('consultation journey', () => {
     expect(screen.getByText('EC-7K4M2Q')).toBeVisible()
     expect(screen.getByText('Ultherapy Prime 상담 요약입니다.')).toBeVisible()
     expect(screen.getByRole('button', { name: '다음 고객' })).toBeVisible()
+    expect(localStorage.getItem('eclat-selection-submission-v1')).toBeNull()
+    expect(sessionStorage.getItem('eclat-selection-submission-v1')).toBeTruthy()
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
     const payload = JSON.parse(fetchMock.mock.calls[1][1].body)
     expect(payload.answers).toEqual({ concern: ['lifting'], goal: ['firm'] })

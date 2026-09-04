@@ -14,6 +14,7 @@ const serverEnvSchema = z.object({
   OPENAI_BASE_URL: z.string().url(),
   OPENAI_API_KEY: z.string().min(1),
   OPENAI_MODEL: z.string().min(1),
+  OPENAI_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(15_000),
   CONSULTATION_NUMBER_SECRET: z.string().min(32).optional(),
   PORT: z.coerce.number().int().positive().default(3000),
 })

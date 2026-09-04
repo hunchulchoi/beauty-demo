@@ -16,6 +16,7 @@ describe('server environment', () => {
       OPENAI_BASE_URL: 'http://agy-api:8000/v1/', OPENAI_API_KEY: 'test-key',
       OPENAI_MODEL: 'gemini-3.8-flash-medium', CONSULTATION_NUMBER_SECRET: 'c'.repeat(32),
     }))
+    expect(loadServerEnv(valid).OPENAI_TIMEOUT_MS).toBe(15_000)
   })
 
   it.each([

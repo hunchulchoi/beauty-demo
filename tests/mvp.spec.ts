@@ -67,7 +67,10 @@ test('saves the selected treatment with anonymous survey answers', async ({ page
   let submitted: Record<string, unknown> | undefined
   await page.route('**/api/public/selections', async route => {
     submitted = await route.request().postDataJSON()
-    await route.fulfill({ status: 201, json: { status: 'created' } })
+    await route.fulfill({ status: 201, json: {
+      id: 'selection-1', consultationNumber: 'EC-7K4M2Q', summarySource: 'remote',
+      summary: { headline: '상담 준비가 완료되었습니다', body: 'Ultherapy Prime 상담 요약입니다.', staffNote: '의료진과 최종 계획을 확인해 주세요.' },
+    } })
   })
 
   await page.goto('/')
@@ -80,7 +83,9 @@ test('saves the selected treatment with anonymous survey answers', async ({ page
   await expect(page.getByRole('button', { name: '이 시술 선택' })).toBeInViewport()
   await page.getByRole('button', { name: '이 시술 선택' }).click()
 
-  await expect(page.getByText('선택이 저장되었습니다')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '상담 준비가 완료되었습니다' })).toBeVisible()
+  await expect(page.getByText('EC-7K4M2Q')).toBeVisible()
+  await expect(page.getByText('상담 직원에게 iPad를 전달해 주세요')).toBeVisible()
   expect(submitted).toMatchObject({
     configVersion: 0,
     locale: 'ko',
@@ -89,4 +94,6 @@ test('saves the selected treatment with anonymous survey answers', async ({ page
   expect(submitted).toHaveProperty('submissionKey')
   expect(submitted).toHaveProperty('treatmentId')
   expect(Object.keys(submitted!)).toHaveLength(5)
+  await page.getByRole('button', { name: '다음 고객' }).click()
+  await expect(page.getByRole('button', { name: '시작하기' })).toBeVisible()
 })

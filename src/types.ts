@@ -1,4 +1,4 @@
-import type { ConsultationReceipt } from './shared/consultation-receipt'
+import type { ConsultationReceipt } from './shared/consultation-receipt.js'
 
 export type Locale = 'ko' | 'en' | 'ja' | 'zh'
 
