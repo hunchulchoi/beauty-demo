@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { defaultAppConfig } from '../src/shared/app-config'
 
 for (const viewport of [{ width: 768, height: 1024 }, { width: 834, height: 1194 }, { width: 1180, height: 820 }]) {
   test(`complete consultation fits ${viewport.width}x${viewport.height}`, async ({ page }) => {
@@ -66,6 +67,54 @@ test('treatment detail overlays the persistent demo notice', async ({ page }) =>
   }))
   expect(layers.backdrop).toBeGreaterThan(layers.notice)
   await expect(page.getByRole('button', { name: '닫기' })).toBeVisible()
+})
+
+test('treatment video focus stays inside an inert catalog dialog and restores on close', async ({ page }) => {
+  const config = structuredClone(defaultAppConfig)
+  config.treatments[0].gallery = []
+  config.treatments[0].beforeAfter = []
+  config.treatments[0].videos = [{
+    id: 'focus-video', provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    title: { ko: '포커스 영상', en: 'Focus video', ja: 'フォーカス動画', zh: '焦点视频' },
+  }]
+  await page.route('**/api/public/config', route => route.fulfill({ json: { source: 'database', version: 7, config } }))
+  await page.setViewportSize({ width: 834, height: 1194 })
+  await page.goto('/')
+  await page.getByRole('button', { name: '시작하기' }).click()
+  await page.getByRole('checkbox', { name: /리프팅/ }).click()
+  await page.getByRole('button', { name: '다음' }).click()
+  await page.getByRole('checkbox', { name: /탄력 개선/ }).click()
+  await page.getByRole('button', { name: '추천 결과 보기' }).click()
+  await page.getByRole('button', { name: '전체 메뉴 보기' }).click()
+  const opener = page.getByRole('button', { name: /상세 보기/ }).first()
+  await opener.click()
+  await expect(page.locator('.catalog-page')).toHaveJSProperty('inert', true)
+  await expect(page.locator('.catalog-page')).toHaveAttribute('aria-hidden', 'true')
+  await page.getByRole('button', { name: '포커스 영상 재생' }).click()
+  const iframe = page.getByTitle('포커스 영상')
+  await iframe.focus()
+
+  for (let index = 0; index < 6; index++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => {
+      const dialog = document.querySelector('[role="dialog"]')
+      return dialog?.contains(document.activeElement) ?? false
+    })).toBe(true)
+  }
+
+  await page.getByRole('button', { name: '닫기' }).focus()
+  for (let index = 0; index < 6; index++) {
+    await page.keyboard.press('Shift+Tab')
+    expect(await page.evaluate(() => {
+      const dialog = document.querySelector('[role="dialog"]')
+      return dialog?.contains(document.activeElement) ?? false
+    })).toBe(true)
+  }
+
+  await page.getByRole('button', { name: '닫기' }).click()
+  await expect(opener).toBeFocused()
+  await expect(page.locator('.catalog-page')).toHaveJSProperty('inert', false)
+  await expect(page.locator('.catalog-page')).not.toHaveAttribute('aria-hidden')
 })
 
 test('screen and cards use a relaxed transition pace', async ({ page }) => {

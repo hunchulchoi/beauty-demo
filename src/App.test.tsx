@@ -76,14 +76,20 @@ describe('consultation journey', () => {
     const user = userEvent.setup()
     render(<App initialScreen="catalog" />)
     const opener = screen.getAllByRole('button', { name: /상세 보기/ })[0]
+    const catalog = screen.getByRole('heading', { name: '시술 메뉴' }).closest('section') as HTMLElement
+    const initialCatalogInert = catalog.inert
     await user.click(opener)
 
     expect(screen.getByRole('dialog')).toHaveClass('detail--fullscreen')
     expect(screen.getByRole('dialog').parentElement).toHaveClass('dialog-backdrop--detail')
+    expect(catalog.inert).toBe(true)
+    expect(catalog).toHaveAttribute('aria-hidden', 'true')
     expect(document.body).toHaveStyle({ overflow: 'hidden' })
     expect(screen.getByRole('button', { name: '닫기' })).toHaveFocus()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.getAllByRole('button', { name: /상세 보기/ })[0]).toHaveFocus())
+    expect(catalog.inert).toBe(initialCatalogInert)
+    expect(catalog).not.toHaveAttribute('aria-hidden')
     expect(document.body.style.overflow).toBe('')
   })
 

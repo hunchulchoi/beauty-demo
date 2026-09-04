@@ -26,6 +26,15 @@
   box-shadow: 0 8px 24px rgb(39 34 29 / 20%);
 }
 
+.dialog-focus-guard {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
 @media (max-width: 1024px) and (orientation: portrait), (max-width: 800px) {
   .detail.detail--fullscreen {
     grid-template-rows: minmax(220px, 34dvh) minmax(0, 1fr);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { categoryLabels, locales, uiCopy } from './data/content'
 import { localize } from './lib/i18n'
-import { activateDialogFocus } from './lib/dialog-focus'
+import { activateDialogFocus, focusDialogEdge } from './lib/dialog-focus'
 import { clearProgress, loadProgress, saveProgress } from './lib/persistence'
 import { rankConfiguredTreatments } from './lib/recommend'
 import { loadRuntimeConfig } from './lib/runtime-config'
@@ -143,7 +143,7 @@ function Detail({ item, locale, close, answers, configVersion, submissionKey, se
       onSelected(receipt); setSelectionStatus('saved')
     } catch { setSelectionStatus('failed') }
   }
-  return <div className="dialog-backdrop dialog-backdrop--detail" onMouseDown={event => event.target === event.currentTarget && close()}><section ref={dialogRef} className="detail detail--fullscreen" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+  return <div className="dialog-backdrop dialog-backdrop--detail" onMouseDown={event => event.target === event.currentTarget && close()}><span className="dialog-focus-guard" tabIndex={0} aria-hidden="true" onFocus={() => dialogRef.current && focusDialogEdge(dialogRef.current, 'last')}/><section ref={dialogRef} className="detail detail--fullscreen" role="dialog" aria-modal="true" aria-labelledby="detail-title">
     <button ref={closeRef} className="dialog-close" onClick={close} aria-label={tr(uiCopy.close, locale)}>×</button><img src={item.image} alt=""/><div className="detail-panel"><div className="detail-copy"><p className="eyebrow">{tr(categoryLabels[item.category], locale)}</p><h2 id="detail-title">{tr(item.name, locale)}</h2><p className="lede">{tr(item.description, locale)}</p>
       <dl><div><dt>{tr(uiCopy.duration, locale)}</dt><dd>{tr(item.duration, locale)}</dd></div><div><dt>{tr(uiCopy.downtime, locale)}</dt><dd>{tr(item.downtime, locale)}</dd></div><div><dt>{tr(uiCopy.pain, locale)}</dt><dd>{tr(item.pain, locale)}</dd></div></dl>
       <TreatmentMedia treatment={item} locale={locale}/>
@@ -154,5 +154,5 @@ function Detail({ item, locale, close, answers, configVersion, submissionKey, se
       {item.prices.map(price => <div className="package" key={price.price}><span>{tr(price.label, locale)}</span><strong>{price.price} <small>KRW</small></strong></div>)}
       <small className="note">{tr(uiCopy.consultationNote, locale)}</small></div>
       {completeAnswers && <div className={`selection-action ${selectionStatus}`} role="status">{selectionStatus === 'saved' ? <strong>{tr(item.name, locale)} {tr(uiCopy.selectedTreatment, locale)}</strong> : <>{selectionStatus === 'failed' && <span>{tr(uiCopy.selectionFailed, locale)}</span>}<button className="primary" disabled={selectionStatus === 'saving'} onClick={() => void select()}>{selectionStatus === 'saving' ? tr(uiCopy.selectingTreatment, locale) : tr(selectionStatus === 'failed' ? uiCopy.retry : uiCopy.selectTreatment, locale)}</button></>}</div>}
-    </div></section></div>
+    </div></section><span className="dialog-focus-guard" tabIndex={0} aria-hidden="true" onFocus={() => dialogRef.current && focusDialogEdge(dialogRef.current, 'first')}/></div>
 }
