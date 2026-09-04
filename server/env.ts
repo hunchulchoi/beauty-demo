@@ -11,6 +11,10 @@ const serverEnvSchema = z.object({
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('true').transform(value => value === 'true'),
   ADMIN_PASSWORD: z.string().min(8),
   ADMIN_SESSION_SECRET: z.string().min(32),
+  OPENAI_BASE_URL: z.string().url(),
+  OPENAI_API_KEY: z.string().min(1),
+  OPENAI_MODEL: z.string().min(1),
+  CONSULTATION_NUMBER_SECRET: z.string().min(32).optional(),
   PORT: z.coerce.number().int().positive().default(3000),
 })
 

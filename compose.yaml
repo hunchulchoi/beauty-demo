@@ -16,6 +16,26 @@ services:
       - traefik.http.routers.eclat-demo.tls=true
       - traefik.http.routers.eclat-demo.service=eclat-demo
       - traefik.http.services.eclat-demo.loadbalancer.server.port=80
+    develop:
+      watch:
+        - action: rebuild
+          path: src
+        - action: rebuild
+          path: public
+        - action: rebuild
+          path: index.html
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: package-lock.json
+        - action: rebuild
+          path: Dockerfile
+        - action: rebuild
+          path: nginx.conf
+        - action: rebuild
+          path: tsconfig.json
+        - action: rebuild
+          path: vite.config.ts
 
   api:
     build:
@@ -31,8 +51,26 @@ services:
       - host.docker.internal:host-gateway
     networks:
       - traefik
+      - agy
+    develop:
+      watch:
+        - action: rebuild
+          path: server
+        - action: rebuild
+          path: src
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: package-lock.json
+        - action: rebuild
+          path: Dockerfile.api
+        - action: rebuild
+          path: tsconfig.server.json
 
 networks:
   traefik:
     external: true
     name: traefik_default
+  agy:
+    external: true
+    name: agy_default
