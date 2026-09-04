@@ -12,7 +12,7 @@ const categories: Array<{ id: TreatmentCategory; label: string }> = [{ id: 'lift
 
 type Props = {
   config: AppConfig
-  onChange: (config: AppConfig) => void
+  onChange: (change: (config: AppConfig) => AppConfig) => void
   upload: (file: File, purpose: AssetPurpose) => Promise<string>
   setStatus: (status: string) => void
 }
@@ -29,10 +29,10 @@ export default function TreatmentSettings({ config, onChange, upload, setStatus 
   useEffect(() => { if (!config.treatments.some(item => item.id === selectedId)) setSelectedId(config.treatments[0]?.id ?? '') }, [config.treatments, selectedId])
   useEffect(() => setTranslation(null), [selectedId])
 
-  if (!selected) return <section className="treatment-empty"><h1>시술·패키지</h1><p>첫 시술을 추가해 콘텐츠 운영을 시작하세요.</p><button onClick={() => { const created = createTreatment(config); onChange(created.config); setSelectedId(created.treatmentId) }}>시술 추가</button></section>
+  if (!selected) return <section className="treatment-empty"><h1>시술·패키지</h1><p>첫 시술을 추가해 콘텐츠 운영을 시작하세요.</p><button onClick={() => { const created = createTreatment(config); onChange(() => created.config); setSelectedId(created.treatmentId) }}>시술 추가</button></section>
 
   const update = (change: (item: Treatment) => Treatment) => {
-    onChange({ ...config, treatments: config.treatments.map(item => item.id === selected.id ? change(item) : item) })
+    onChange(current => ({ ...current, treatments: current.treatments.map(item => item.id === selected.id ? change(item) : item) }))
     setStatus('저장되지 않은 변경')
   }
   const updateLocalized = (field: 'name' | 'subtitle' | 'description' | 'candidate' | 'duration' | 'downtime' | 'pain', value: string) => update(item => ({ ...item, [field]: { ...item[field], [locale]: value } }))
@@ -70,7 +70,7 @@ export default function TreatmentSettings({ config, onChange, upload, setStatus 
   }
 
   return <section className="treatment-settings">
-    <header className="treatment-settings-title"><div><h1>시술·패키지</h1><p>가격과 소개 콘텐츠를 편집하고 게시 전 다국어 표현을 검토하세요.</p></div><div><button onClick={() => { const created = createTreatment(config); onChange(created.config); setSelectedId(created.treatmentId); setStatus('새 시술이 추가되었습니다') }}>시술 추가</button><button onClick={() => { const created = duplicateTreatment(config, selected.id); onChange(created.config); setSelectedId(created.treatmentId); setStatus('시술 복사본이 추가되었습니다') }}>복제</button></div></header>
+    <header className="treatment-settings-title"><div><h1>시술·패키지</h1><p>가격과 소개 콘텐츠를 편집하고 게시 전 다국어 표현을 검토하세요.</p></div><div><button onClick={() => { const created = createTreatment(config); onChange(() => created.config); setSelectedId(created.treatmentId); setStatus('새 시술이 추가되었습니다') }}>시술 추가</button><button onClick={() => { const created = duplicateTreatment(config, selected.id); onChange(() => created.config); setSelectedId(created.treatmentId); setStatus('시술 복사본이 추가되었습니다') }}>복제</button></div></header>
     <div className="treatment-settings-grid">
       <aside className="treatment-browser"><label>시술 검색<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="시술명 또는 카테고리"/></label><div>{filtered.map(item => <button key={item.id} aria-current={item.id === selected.id ? 'true' : undefined} onClick={() => setSelectedId(item.id)}><img src={item.image} alt=""/><span><strong>{item.name.ko}</strong><small>{categories.find(category => category.id === item.category)?.label} · {item.visible ? '노출 중' : '숨김'}</small></span></button>)}</div>{filtered.length === 0 && <p>검색 결과가 없습니다.</p>}</aside>
       <div className="treatment-editor-panel">
@@ -90,8 +90,8 @@ export default function TreatmentSettings({ config, onChange, upload, setStatus 
           <label>다운타임<input value={selected.downtime[locale]} onChange={event => updateLocalized('downtime', event.target.value)}/></label>
           <label>통증<input value={selected.pain[locale]} onChange={event => updateLocalized('pain', event.target.value)}/></label>
         </div>
-        <TreatmentMediaSettings key={selected.id} treatment={selected} locale={locale} onChange={next => update(() => next)} upload={upload} setStatus={setStatus}/>
-        <section className="package-editor"><header><div><h3>가격 패키지</h3><p>{languages.find(item => item.id === locale)?.label} 패키지명을 편집합니다.</p></div><button onClick={() => { onChange(addPackage(config, selected.id)); setStatus('새 패키지가 추가되었습니다') }}>패키지 추가</button></header><div>{selected.prices.map((price, index) => <fieldset key={`${selected.id}-${index}`}><legend>패키지 {index + 1}</legend><label>패키지명<input aria-label={`${price.label.ko} 패키지명`} value={price.label[locale]} onChange={event => update(item => ({ ...item, prices: item.prices.map((current, itemIndex) => itemIndex === index ? { ...current, label: { ...current.label, [locale]: event.target.value } } : current) }))}/></label><label>가격<input aria-label={`${price.label.ko} 가격`} value={price.price} inputMode="text" onChange={event => update(item => ({ ...item, prices: item.prices.map((current, itemIndex) => itemIndex === index ? { ...current, price: event.target.value } : current) }))}/></label><div><button aria-label={`패키지 ${index + 1} 위로`} disabled={index === 0} onClick={() => onChange(movePackage(config, selected.id, index, -1))}>위로</button><button aria-label={`패키지 ${index + 1} 아래로`} disabled={index === selected.prices.length - 1} onClick={() => onChange(movePackage(config, selected.id, index, 1))}>아래로</button><button aria-label={`패키지 ${index + 1} 삭제`} disabled={selected.prices.length === 1} onClick={() => onChange(removePackage(config, selected.id, index))}>삭제</button></div></fieldset>)}</div></section>
+        <TreatmentMediaSettings key={selected.id} treatment={selected} locale={locale} onChange={update} upload={upload} setStatus={setStatus}/>
+        <section className="package-editor"><header><div><h3>가격 패키지</h3><p>{languages.find(item => item.id === locale)?.label} 패키지명을 편집합니다.</p></div><button onClick={() => { onChange(current => addPackage(current, selected.id)); setStatus('새 패키지가 추가되었습니다') }}>패키지 추가</button></header><div>{selected.prices.map((price, index) => <fieldset key={`${selected.id}-${index}`}><legend>패키지 {index + 1}</legend><label>패키지명<input aria-label={`${price.label.ko} 패키지명`} value={price.label[locale]} onChange={event => update(item => ({ ...item, prices: item.prices.map((current, itemIndex) => itemIndex === index ? { ...current, label: { ...current.label, [locale]: event.target.value } } : current) }))}/></label><label>가격<input aria-label={`${price.label.ko} 가격`} value={price.price} inputMode="text" onChange={event => update(item => ({ ...item, prices: item.prices.map((current, itemIndex) => itemIndex === index ? { ...current, price: event.target.value } : current) }))}/></label><div><button aria-label={`패키지 ${index + 1} 위로`} disabled={index === 0} onClick={() => onChange(current => movePackage(current, selected.id, index, -1))}>위로</button><button aria-label={`패키지 ${index + 1} 아래로`} disabled={index === selected.prices.length - 1} onClick={() => onChange(current => movePackage(current, selected.id, index, 1))}>아래로</button><button aria-label={`패키지 ${index + 1} 삭제`} disabled={selected.prices.length === 1} onClick={() => onChange(current => removePackage(current, selected.id, index))}>삭제</button></div></fieldset>)}</div></section>
       </div>
     </div>
   </section>

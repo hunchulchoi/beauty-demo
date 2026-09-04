@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { BeforeAfterSet, Locale, LocalizedText, Treatment } from '../types'
 import { parseTreatmentVideoUrl } from '../shared/video-url'
 import type { AssetPurpose } from './api'
@@ -15,7 +15,7 @@ const languageNames: Record<Locale, string> = { ko: '한국어', en: 'English', 
 type Props = {
   treatment: Treatment
   locale: Locale
-  onChange: (treatment: Treatment) => void
+  onChange: (change: (treatment: Treatment) => Treatment) => void
   upload: (file: File, purpose: AssetPurpose) => Promise<string>
   setStatus: (message: string) => void
 }
@@ -39,16 +39,14 @@ function comparisonReady(set: BeforeAfterSet): boolean {
 }
 
 export default function TreatmentMediaSettings({ treatment, locale, onChange, upload, setStatus }: Props) {
-  const current = useRef(treatment)
   const [galleryUploading, setGalleryUploading] = useState(false)
   const [galleryError, setGalleryError] = useState('')
   const [videoUrl, setVideoUrl] = useState('')
   const [videoTitle, setVideoTitle] = useState('')
   const [videoError, setVideoError] = useState('')
-  const [comparisonUploading, setComparisonUploading] = useState('')
+  const [comparisonUploading, setComparisonUploading] = useState<Set<string>>(() => new Set())
   const [comparisonErrors, setComparisonErrors] = useState<Record<string, string>>({})
 
-  useEffect(() => { current.current = treatment }, [treatment])
   useEffect(() => {
     setGalleryError('')
     setVideoUrl('')
@@ -58,9 +56,7 @@ export default function TreatmentMediaSettings({ treatment, locale, onChange, up
   }, [treatment.id])
 
   const change = (update: (value: Treatment) => Treatment) => {
-    const next = update(current.current)
-    current.current = next
-    onChange(next)
+    onChange(update)
   }
 
   const uploadGallery = async (files: FileList | null) => {
@@ -68,7 +64,7 @@ export default function TreatmentMediaSettings({ treatment, locale, onChange, up
     setGalleryUploading(true)
     setGalleryError('')
     const failures: string[] = []
-    const available = Math.max(0, MAX_GALLERY - current.current.gallery.length)
+    const available = Math.max(0, MAX_GALLERY - treatment.gallery.length)
     const selectedFiles = Array.from(files)
     const acceptedFiles = selectedFiles.slice(0, available)
     selectedFiles.slice(available).forEach(file => failures.push(`${file.name} (최대 개수 초과)`))
@@ -116,7 +112,7 @@ export default function TreatmentMediaSettings({ treatment, locale, onChange, up
       setVideoError('YouTube 또는 Vimeo의 공개 HTTPS 주소를 확인해 주세요.')
       return
     }
-    const duplicate = current.current.videos.some(video => {
+    const duplicate = treatment.videos.some(video => {
       try { return parseTreatmentVideoUrl(video.url).canonicalUrl === parsed.canonicalUrl } catch { return false }
     })
     if (duplicate) {
@@ -154,14 +150,14 @@ export default function TreatmentMediaSettings({ treatment, locale, onChange, up
 
   const uploadComparison = async (setId: string, file: File | undefined, purpose: 'before' | 'after') => {
     if (!file) return
-    const operation = `${setId}-${purpose}`
+    const operation = `${setId}:${purpose}`
     const problem = imageProblem(file)
     if (problem) {
       setComparisonErrors(value => ({ ...value, [operation]: `${file.name} 파일을 추가하지 못했습니다 (${problem}). JPEG, PNG, WebP 파일(10MB 이하)로 다시 선택해 주세요.` }))
       return
     }
     setComparisonErrors(value => ({ ...value, [operation]: '' }))
-    setComparisonUploading(operation)
+    setComparisonUploading(current => new Set(current).add(operation))
     try {
       const image = await upload(file, purpose)
       change(value => ({
@@ -174,7 +170,11 @@ export default function TreatmentMediaSettings({ treatment, locale, onChange, up
     } catch {
       setComparisonErrors(value => ({ ...value, [operation]: `${file.name} 업로드에 실패했습니다. 같은 파일을 다시 선택해 주세요.` }))
     } finally {
-      setComparisonUploading('')
+      setComparisonUploading(current => {
+        const next = new Set(current)
+        next.delete(operation)
+        return next
+      })
     }
   }
 
@@ -238,12 +238,12 @@ export default function TreatmentMediaSettings({ treatment, locale, onChange, up
           <header><div><h5>세트 {index + 1}</h5><p className={comparisonReady(set) ? 'readiness ready' : 'readiness'}>{comparisonReady(set) ? '게시 준비됨' : '초안 · 필수 항목을 확인하세요'}</p></div><div className="media-row-actions"><button aria-label={`세트 ${index + 1} 위로 이동`} disabled={index === 0} onClick={() => change(value => ({ ...value, beforeAfter: moveMediaItem(value.beforeAfter, index, -1) }))}>위로</button><button aria-label={`세트 ${index + 1} 아래로 이동`} disabled={index === treatment.beforeAfter.length - 1} onClick={() => change(value => ({ ...value, beforeAfter: moveMediaItem(value.beforeAfter, index, 1) }))}>아래로</button><button aria-label={`세트 ${index + 1} 삭제`} onClick={() => change(value => ({ ...value, beforeAfter: removeMediaItem(value.beforeAfter, set.id) }))}>삭제</button></div></header>
           <div className="comparison-images">
             {(['before', 'after'] as const).map(purpose => {
-              const operation = `${set.id}-${purpose}`
+              const operation = `${set.id}:${purpose}`
               const image = purpose === 'before' ? set.beforeImage : set.afterImage
               const label = purpose === 'before' ? 'Before' : 'After'
               return <div className="comparison-image" key={purpose}>
                 {image ? <img src={image} alt={`세트 ${index + 1} ${label} 미리보기`}/> : <div className="image-placeholder">{label} 이미지 없음</div>}
-                <label className="media-upload-control"><span>{comparisonUploading === operation ? `${label} 업로드 중…` : `${label} 이미지 ${image ? '변경' : '추가'}`}</span><input aria-label={`세트 ${index + 1} ${label} 이미지`} type="file" accept="image/jpeg,image/png,image/webp" disabled={comparisonUploading === operation} onChange={event => { void uploadComparison(set.id, event.target.files?.[0], purpose); event.target.value = '' }}/></label>
+                <label className="media-upload-control"><span>{comparisonUploading.has(operation) ? `${label} 업로드 중…` : `${label} 이미지 ${image ? '변경' : '추가'}`}</span><input aria-label={`세트 ${index + 1} ${label} 이미지`} type="file" accept="image/jpeg,image/png,image/webp" disabled={comparisonUploading.has(operation)} onChange={event => { void uploadComparison(set.id, event.target.files?.[0], purpose); event.target.value = '' }}/></label>
                 {comparisonErrors[operation] && <p className="media-error" role="alert">{comparisonErrors[operation]}</p>}
               </div>
             })}

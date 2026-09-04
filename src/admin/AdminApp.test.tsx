@@ -325,4 +325,130 @@ describe('AdminApp', () => {
     expect(screen.getByText('영상은 최대 5개까지 등록할 수 있습니다.')).toBeVisible()
     expect(screen.getByText('Before & After는 최대 10세트까지 등록할 수 있습니다.')).toBeVisible()
   })
+
+  it('saves unsaved complete media before publishing the returned draft version', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
+      .mockResolvedValueOnce(Response.json({ publicUrl: 'https://s3.example/before-ready.jpg' }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ publicUrl: 'https://s3.example/after-ready.jpg' }, { status: 201 }))
+      .mockImplementationOnce(async (_url, init) => Response.json({ version: 3, status: 'draft', config: JSON.parse(init.body).config }))
+      .mockImplementationOnce(async (_url, init) => Response.json({ version: JSON.parse(init.body).version, status: 'published', config: defaultAppConfig }))
+    const user = userEvent.setup()
+    render(<AdminApp />)
+    await authenticate(user)
+
+    await user.click(screen.getByRole('button', { name: 'Before & After 세트 추가' }))
+    await user.upload(screen.getByLabelText('세트 1 Before 이미지'), new File(['before'], 'before.jpg', { type: 'image/jpeg' }))
+    await user.upload(screen.getByLabelText('세트 1 After 이미지'), new File(['after'], 'after.jpg', { type: 'image/jpeg' }))
+    const localeCopy = {
+      한국어: ['시술 4주 후', '동일한 조명에서 촬영했으며 결과는 개인마다 다릅니다.'],
+      English: ['Four weeks after treatment', 'Photographed under the same lighting; individual results vary.'],
+      日本語: ['施術4週間後', '同じ照明で撮影し、結果には個人差があります。'],
+      中文: ['治疗四周后', '在相同光线下拍摄，效果因人而异。'],
+    }
+    for (const [language, [caption, disclaimer]] of Object.entries(localeCopy)) {
+      if (language !== '한국어') await user.click(screen.getByRole('tab', { name: language }))
+      fireEvent.change(screen.getByLabelText(`세트 1 ${language} 설명`), { target: { value: caption } })
+      fireEvent.change(screen.getByLabelText(`세트 1 ${language} 촬영 조건 및 안내`), { target: { value: disclaimer } })
+    }
+    await user.click(screen.getByLabelText('세트 1 사용 동의 확인'))
+    await user.click(screen.getByRole('button', { name: '게시' }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6))
+    expect(fetchMock.mock.calls[4][0]).toBe('/api/admin/config')
+    const savedBody = JSON.parse(fetchMock.mock.calls[4][1].body)
+    expect(savedBody.expectedVersion).toBe(2)
+    expect(savedBody.config.treatments[0].beforeAfter[0]).toEqual(expect.objectContaining({
+      beforeImage: 'https://s3.example/before-ready.jpg',
+      afterImage: 'https://s3.example/after-ready.jpg',
+      consentConfirmed: true,
+      caption: { ko: '시술 4주 후', en: 'Four weeks after treatment', ja: '施術4週間後', zh: '治疗四周后' },
+    }))
+    expect(fetchMock.mock.calls[5][0]).toBe('/api/admin/config/publish')
+    expect(JSON.parse(fetchMock.mock.calls[5][1].body)).toEqual({ version: 3 })
+    expect(screen.getByRole('status')).toHaveTextContent('v3 게시됨')
+  })
+
+  it('does not let a completed upload overwrite edits made before switching treatments', async () => {
+    let resolveUpload!: (response: Response) => void
+    const pendingUpload = new Promise<Response>(resolve => { resolveUpload = resolve })
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
+      .mockReturnValueOnce(pendingUpload)
+      .mockImplementationOnce(async (_url, init) => Response.json({ version: 3, status: 'draft', config: JSON.parse(init.body).config }))
+    const user = userEvent.setup()
+    render(<AdminApp />)
+    await authenticate(user)
+
+    await user.upload(screen.getByLabelText('갤러리 이미지 추가'), new File(['image'], 'later.webp', { type: 'image/webp' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    const firstPrice = screen.getByLabelText('300샷 가격')
+    await user.clear(firstPrice)
+    await user.type(firstPrice, '₩777,000')
+    await user.click(screen.getByText('Thermage FLX').closest('button')!)
+    const secondSubtitle = screen.getByLabelText('한 줄 설명')
+    await user.clear(secondSubtitle)
+    await user.type(secondSubtitle, '새로운 써마지 소개')
+
+    resolveUpload(Response.json({ publicUrl: 'https://s3.example/gallery/later.webp' }, { status: 201 }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('갤러리 이미지가 추가되었습니다'))
+    await user.click(screen.getByRole('button', { name: '초안 저장' }))
+
+    const saved = JSON.parse(fetchMock.mock.calls[3][1].body).config
+    expect(saved.treatments[0].prices[0].price).toBe('₩777,000')
+    expect(saved.treatments[0].gallery[0].image).toBe('https://s3.example/gallery/later.webp')
+    expect(saved.treatments[1].subtitle.ko).toBe('새로운 써마지 소개')
+  })
+
+  it('keeps simultaneous Before and After uploads independently busy', async () => {
+    let resolveBefore!: (response: Response) => void
+    let resolveAfter!: (response: Response) => void
+    const pendingBefore = new Promise<Response>(resolve => { resolveBefore = resolve })
+    const pendingAfter = new Promise<Response>(resolve => { resolveAfter = resolve })
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
+      .mockReturnValueOnce(pendingBefore)
+      .mockReturnValueOnce(pendingAfter)
+    const user = userEvent.setup()
+    render(<AdminApp />)
+    await authenticate(user)
+    await user.click(screen.getByRole('button', { name: 'Before & After 세트 추가' }))
+
+    const beforeInput = screen.getByLabelText('세트 1 Before 이미지')
+    const afterInput = screen.getByLabelText('세트 1 After 이미지')
+    await user.upload(beforeInput, new File(['before'], 'before.jpg', { type: 'image/jpeg' }))
+    await waitFor(() => expect(beforeInput).toBeDisabled())
+    expect(afterInput).toBeEnabled()
+    await user.upload(afterInput, new File(['after'], 'after.jpg', { type: 'image/jpeg' }))
+    await waitFor(() => { expect(beforeInput).toBeDisabled(); expect(afterInput).toBeDisabled() })
+
+    resolveBefore(Response.json({ publicUrl: 'https://s3.example/before.jpg' }, { status: 201 }))
+    await waitFor(() => { expect(beforeInput).toBeEnabled(); expect(afterInput).toBeDisabled() })
+    resolveAfter(Response.json({ publicUrl: 'https://s3.example/after.jpg' }, { status: 201 }))
+    await waitFor(() => { expect(beforeInput).toBeEnabled(); expect(afterInput).toBeEnabled() })
+  })
+
+  it('activates gallery ordering controls with Enter and Space', async () => {
+    const configured = structuredClone(defaultAppConfig)
+    configured.treatments[0].gallery = [
+      { id: 'gallery-a', image: '/a.jpg', alt: { ko: '첫 사진', en: 'First', ja: '最初', zh: '第一张' } },
+      { id: 'gallery-b', image: '/b.jpg', alt: { ko: '두 번째 사진', en: 'Second', ja: '二番目', zh: '第二张' } },
+    ]
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ draft: { version: 2, status: 'draft', config: configured }, published: null }))
+    const user = userEvent.setup()
+    render(<AdminApp />)
+    await authenticate(user)
+
+    screen.getByRole('button', { name: '갤러리 1 아래로 이동' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getAllByRole('img', { name: /갤러리 미리보기/ })[0]).toHaveAttribute('src', '/b.jpg')
+    screen.getByRole('button', { name: '갤러리 1 아래로 이동' }).focus()
+    await user.keyboard('[Space]')
+    expect(screen.getAllByRole('img', { name: /갤러리 미리보기/ })[0]).toHaveAttribute('src', '/a.jpg')
+  })
 })

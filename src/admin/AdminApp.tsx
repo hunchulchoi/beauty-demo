@@ -115,8 +115,19 @@ export default function AdminApp() {
     const comparisonMessage = incompleteComparisonMessage(config)
     if (comparisonMessage) { setStatus(comparisonMessage); return }
     try { parsePublishedAppConfig(config) } catch { setStatus('게시 전 시술 미디어의 이미지와 다국어 문구를 확인해 주세요.'); return }
-    setStatus('게시 중…')
-    try { const stored = await publishAdminConfig(version); setStatus(`v${stored.version} 게시됨`) } catch { setStatus('게시하지 못했습니다.') }
+    setStatus('현재 변경을 초안으로 저장 중…')
+    let draftVersion: number
+    try {
+      const draft = await saveAdminConfig(config, version)
+      draftVersion = draft.version
+      setVersion(draft.version)
+      setStatus(`초안 v${draft.version} 저장됨 · 게시 중…`)
+    } catch (error) {
+      setStatus(error instanceof Error && error.message === 'version_conflict' ? '다른 변경이 먼저 저장되어 게시하지 못했습니다. 새로고침해 주세요.' : '현재 변경을 저장하지 못해 게시를 중단했습니다.')
+      return
+    }
+    try { const stored = await publishAdminConfig(draftVersion); setStatus(`v${stored.version} 게시됨`) }
+    catch { setStatus(`초안 v${draftVersion}은 저장했지만 게시하지 못했습니다. 다시 게시해 주세요.`) }
   }
   const upload = async (treatmentId: string, file: File) => {
     setStatus('이미지 업로드 중…')
@@ -137,7 +148,7 @@ export default function AdminApp() {
   const preview = rankConfiguredTreatments({ [step.id]: [optionId] }, config).slice(0, 3)
   return <main className="admin-shell">
     <header className="admin-header"><div><p className="admin-mark">É ÉCLAT</p><span>Configuration Studio</span></div><nav className="admin-view-tabs" aria-label="관리자 메뉴"><button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>추천 설정</button><button aria-current={view === 'treatments' ? 'page' : undefined} onClick={() => setView('treatments')}>시술·패키지</button><button aria-current={view === 'statistics' ? 'page' : undefined} onClick={() => setView('statistics')}>통계</button></nav>{view !== 'statistics' && <div className="admin-save"><span role="status">{status}</span>{view === 'settings' && <button className="test-config" onClick={() => setTesting(true)}>테스트 해보기</button>}<button onClick={save}>초안 저장</button><button className="publish" onClick={publish} disabled={version === null}>게시</button></div>}<button className="admin-logout" onClick={() => void signOut()}>로그아웃</button></header>
-    {view === 'statistics' ? <StatisticsDashboard config={config}/> : view === 'treatments' ? <TreatmentSettings config={config} onChange={next => { setConfig(next); setStatus('저장되지 않은 변경') }} upload={async (file, purpose) => (await uploadTreatmentImage(file, purpose)).publicUrl} setStatus={setStatus}/> : <>
+    {view === 'statistics' ? <StatisticsDashboard config={config}/> : view === 'treatments' ? <TreatmentSettings config={config} onChange={change => { setConfig(change); setStatus('저장되지 않은 변경') }} upload={async (file, purpose) => (await uploadTreatmentImage(file, purpose)).publicUrl} setStatus={setStatus}/> : <>
     <section className="admin-title"><p className="eyebrow">RECOMMENDATION LOGIC</p><h1>추천 설정</h1><p>선택지마다 고객에게 먼저 보여줄 시술 순서를 정하세요.</p></section>
     <nav className="step-tabs" aria-label="설문 단계">{config.surveySteps.map((item, index) => <button key={item.id} aria-current={stepIndex === index ? 'page' : undefined} onClick={() => chooseStep(index)}>{index + 1}단계</button>)}</nav>
     <div className="admin-workspace">
