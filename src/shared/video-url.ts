@@ -13,7 +13,7 @@ function unsupportedVideoUrl(): never {
 }
 
 function hasUnsafeRawUrlSyntax(value: string): boolean {
-  if (/[\\\u0000-\u001F\u007F]/.test(value)) return true
+  if (value.includes('\\')) return true
 
   const parts = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#]*)(\/[^?#]*)?/.exec(value)
   if (!parts) return false
@@ -60,11 +60,14 @@ function parseVimeo(url: URL): ParsedTreatmentVideoUrl {
 }
 
 export function parseTreatmentVideoUrl(value: string): ParsedTreatmentVideoUrl {
-  if (hasUnsafeRawUrlSyntax(value)) return unsupportedVideoUrl()
+  if (/[\u0000-\u001F\u007F]/.test(value)) return unsupportedVideoUrl()
+
+  const trimmedValue = value.trim()
+  if (hasUnsafeRawUrlSyntax(trimmedValue)) return unsupportedVideoUrl()
 
   let url: URL
   try {
-    url = new URL(value.trim())
+    url = new URL(trimmedValue)
   } catch {
     return unsupportedVideoUrl()
   }
