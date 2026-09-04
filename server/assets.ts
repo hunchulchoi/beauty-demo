@@ -5,8 +5,14 @@ export type ImageFile = { buffer: Buffer; mimetype: string; originalname: string
 export type AssetRecord = { id: string; objectKey: string; publicUrl: string; mimeType: string; byteSize: number; originalName: string }
 export type ObjectStore = { put(key: string, body: Buffer, contentType: string): Promise<void> }
 export type AssetRepository = { saveAsset(asset: AssetRecord): Promise<void> }
+export type AssetPurpose = 'cover' | 'gallery' | 'before' | 'after'
 
 const extensions: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+const assetPurposes = ['cover', 'gallery', 'before', 'after'] as const
+
+export function isAssetPurpose(value: unknown): value is AssetPurpose {
+  return typeof value === 'string' && assetPurposes.includes(value as AssetPurpose)
+}
 
 export class S3ObjectStore implements ObjectStore {
   constructor(private readonly client: S3Client, private readonly bucket: string) {}
@@ -15,12 +21,13 @@ export class S3ObjectStore implements ObjectStore {
   }
 }
 
-export async function uploadImage(file: ImageFile, dependencies: { store: ObjectStore; repository: AssetRepository; bucket: string; publicUrl: string; createId?: () => string }): Promise<AssetRecord> {
+export async function uploadImage(file: ImageFile, dependencies: { store: ObjectStore; repository: AssetRepository; bucket: string; publicUrl: string; purpose: AssetPurpose; createId?: () => string }): Promise<AssetRecord> {
   const extension = extensions[file.mimetype]
   if (!extension) throw new Error('unsupported_image_type')
   if (file.size > 10 * 1024 * 1024) throw new Error('image_too_large')
+  if (!isAssetPurpose(dependencies.purpose)) throw new Error('invalid_asset_purpose')
   const id = (dependencies.createId ?? randomUUID)()
-  const objectKey = `treatments/${id}.${extension}`
+  const objectKey = `treatments/${dependencies.purpose}/${id}.${extension}`
   const asset = { id, objectKey, publicUrl: `${dependencies.publicUrl.replace(/\/$/, '')}/${objectKey}`, mimeType: file.mimetype, byteSize: file.size, originalName: file.originalname }
   await dependencies.store.put(objectKey, file.buffer, file.mimetype)
   await dependencies.repository.saveAsset(asset)

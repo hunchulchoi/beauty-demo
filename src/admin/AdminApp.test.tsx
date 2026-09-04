@@ -59,6 +59,7 @@ describe('AdminApp', () => {
     await screen.findByRole('heading', { name: '추천 설정' })
 
     await user.upload(screen.getByLabelText('Ultherapy Prime 이미지 변경'), new File(['image'], 'new.webp', { type: 'image/webp' }))
+    expect((fetchMock.mock.calls[2][1].body as FormData).get('purpose')).toBe('cover')
     await user.click(screen.getByRole('button', { name: '초안 저장' }))
     const savedBody = JSON.parse(fetchMock.mock.calls[3][1].body)
     expect(savedBody.config.treatments.find((item: { id: string }) => item.id === 'ultherapy-prime').image).toBe('https://s3.example/eclat/new.webp')

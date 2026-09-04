@@ -4,6 +4,7 @@ import { parseTreatmentTranslation, type TreatmentTranslation, type TreatmentTra
 
 export type StoredAdminConfig = { version: number; status: 'draft' | 'published'; config: AppConfig }
 export type AdminConfigResponse = { draft: StoredAdminConfig | null; published: StoredAdminConfig | null }
+export type AssetPurpose = 'cover' | 'gallery' | 'before' | 'after'
 
 async function json(response: Response) {
   if (!response.ok) {
@@ -34,8 +35,9 @@ export async function publishAdminConfig(version: number): Promise<StoredAdminCo
   return json(await fetch('/api/admin/config/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version }) }))
 }
 
-export async function uploadTreatmentImage(file: File): Promise<{ publicUrl: string }> {
+export async function uploadTreatmentImage(file: File, purpose: AssetPurpose): Promise<{ publicUrl: string }> {
   const body = new FormData()
+  body.append('purpose', purpose)
   body.append('image', file)
   return json(await fetch('/api/admin/assets', { method: 'POST', body }))
 }

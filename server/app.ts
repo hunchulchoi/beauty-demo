@@ -9,6 +9,7 @@ import type { ResilientSummaryProvider } from './consultation-summary.js'
 import type { AdminSession, StoredConfig } from './types.js'
 import { parseTreatmentTranslationInput } from '../src/shared/treatment-translation.js'
 import type { TreatmentTranslationProvider } from './treatment-translation.js'
+import { isAssetPurpose, type AssetPurpose } from './assets.js'
 
 export type ApiRepository = {
   getPublished(): Promise<StoredConfig | null>
@@ -32,7 +33,7 @@ type ApiDependencies = {
   sessionSecret: string
   allowedOrigin: string
   now?: () => Date
-  uploadAsset?: (file: Express.Multer.File) => Promise<unknown>
+  uploadAsset?: (file: Express.Multer.File, purpose: AssetPurpose) => Promise<unknown>
   selectionRepository: ApiSelectionRepository
   summaryProvider: Pick<ResilientSummaryProvider, 'generate'>
   translationProvider: TreatmentTranslationProvider
@@ -190,10 +191,18 @@ export function createApi({ repository, selectionRepository, summaryProvider, tr
 
   const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } })
   app.post('/api/admin/assets', originAllowed, authenticated, imageUpload.single('image'), async (request, response) => {
-    if (!uploadAsset) return response.status(503).json({ error: 'storage_unavailable' })
     if (!request.file) return response.status(400).json({ error: 'image_required' })
-    try { response.status(201).json(await uploadAsset(request.file)) }
-    catch (error) { response.status(400).json({ error: error instanceof Error ? error.message : 'upload_failed' }) }
+    if (!isAssetPurpose(request.body?.purpose)) return response.status(400).json({ error: 'invalid_asset_purpose' })
+    if (!uploadAsset) return response.status(503).json({ error: 'storage_unavailable' })
+    try {
+      response.status(201).json(await uploadAsset(request.file, request.body.purpose))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'upload_failed'
+      if (message === 'unsupported_image_type' || message === 'image_too_large' || message === 'invalid_asset_purpose') {
+        return response.status(400).json({ error: message })
+      }
+      response.status(500).json({ error: 'upload_failed' })
+    }
   })
 
   return app

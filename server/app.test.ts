@@ -156,15 +156,54 @@ describe('configuration API', () => {
     expect((await agent.put('/api/admin/config').set('Cookie', cookie).set('Origin', 'https://evil.example').send({ config: defaultAppConfig, expectedVersion: 2 })).status).toBe(403)
   })
 
-  it('protects image uploads and returns persisted asset metadata', async () => {
+  it.each(['cover', 'gallery', 'before', 'after'] as const)('protects %s image uploads and returns persisted asset metadata', async purpose => {
     const uploadAsset = vi.fn().mockResolvedValue({ id: 'asset-1', publicUrl: 'https://s3.example/image.webp' })
     const { app } = setup(new FakeRepository(), uploadAsset)
     expect((await request(app).post('/api/admin/assets').attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })).status).toBe(401)
     const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
     const cookie = login.headers['set-cookie'][0].split(';')[0]
-    const response = await request(app).post('/api/admin/assets').set('Cookie', cookie).attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
+    const response = await request(app).post('/api/admin/assets').set('Cookie', cookie).field('purpose', purpose).attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
     expect(response.status).toBe(201)
     expect(response.body.publicUrl).toBe('https://s3.example/image.webp')
+    expect(uploadAsset).toHaveBeenCalledWith(expect.objectContaining({ mimetype: 'image/webp' }), purpose)
+  })
+
+  it.each([undefined, 'avatar'])('rejects a missing or unknown image upload purpose', async purpose => {
+    const uploadAsset = vi.fn()
+    const { app } = setup(new FakeRepository(), uploadAsset)
+    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
+    const cookie = login.headers['set-cookie'][0].split(';')[0]
+    const requestBuilder = request(app).post('/api/admin/assets').set('Cookie', cookie)
+    if (purpose) requestBuilder.field('purpose', purpose)
+
+    const response = await requestBuilder.attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
+
+    expect(response.status).toBe(400)
+    expect(response.body).toEqual({ error: 'invalid_asset_purpose' })
+    expect(uploadAsset).not.toHaveBeenCalled()
+  })
+
+  it('validates the image purpose before reporting unavailable storage', async () => {
+    const { app } = setup()
+    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
+    const cookie = login.headers['set-cookie'][0].split(';')[0]
+
+    const response = await request(app).post('/api/admin/assets').set('Cookie', cookie).field('purpose', 'avatar').attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
+
+    expect(response.status).toBe(400)
+    expect(response.body).toEqual({ error: 'invalid_asset_purpose' })
+  })
+
+  it('returns an upload failure without a false success response when asset metadata persistence fails', async () => {
+    const uploadAsset = vi.fn().mockRejectedValue(new Error('database_unavailable'))
+    const { app } = setup(new FakeRepository(), uploadAsset)
+    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
+    const cookie = login.headers['set-cookie'][0].split(';')[0]
+
+    const response = await request(app).post('/api/admin/assets').set('Cookie', cookie).field('purpose', 'before').attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
+
+    expect(response.status).toBe(500)
+    expect(response.body).toEqual({ error: 'upload_failed' })
   })
 
   it('stores a valid anonymous choice and updates duplicate submissions', async () => {

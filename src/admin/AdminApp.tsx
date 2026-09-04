@@ -104,7 +104,7 @@ export default function AdminApp() {
   const upload = async (treatmentId: string, file: File) => {
     setStatus('이미지 업로드 중…')
     try {
-      const asset = await uploadTreatmentImage(file)
+      const asset = await uploadTreatmentImage(file, 'cover')
       setConfig(current => ({ ...current, treatments: current.treatments.map(item => item.id === treatmentId ? { ...item, image: asset.publicUrl } : item) }))
       setStatus('이미지 업로드됨 · 초안을 저장해 주세요')
     } catch { setStatus('이미지를 업로드하지 못했습니다.') }

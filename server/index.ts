@@ -36,7 +36,7 @@ const app = createApi({
   adminPassword: env.ADMIN_PASSWORD,
   sessionSecret: env.ADMIN_SESSION_SECRET,
   allowedOrigin: process.env.PUBLIC_ORIGIN ?? 'https://eclat-demo.devfor.link',
-  uploadAsset: file => uploadImage(file, { store, repository, bucket: env.S3_BUCKET, publicUrl: env.S3_PUBLIC_URL }),
+  uploadAsset: (file, purpose) => uploadImage(file, { store, repository, bucket: env.S3_BUCKET, publicUrl: env.S3_PUBLIC_URL, purpose }),
 })
 
 const server = app.listen(env.PORT, '0.0.0.0')
