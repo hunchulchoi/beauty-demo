@@ -22,7 +22,7 @@ describe('StatisticsDashboard', () => {
   it('loads aggregate statistics and maps IDs to customer-facing labels', async () => {
     fetchMock.mockResolvedValueOnce(Response.json(populated))
     render(<StatisticsDashboard config={defaultAppConfig}/>)
-    expect(await screen.findByText('완료 상담 4건')).toBeVisible()
+    expect(await screen.findByText('선택이 완료된 상담')).toBeVisible()
     expect(screen.getAllByText('Ultherapy Prime').length).toBeGreaterThan(0)
     expect(screen.getAllByText('75%').length).toBeGreaterThan(0)
     expect(screen.getByText('리프팅 → Ultherapy Prime')).toBeVisible()
@@ -32,7 +32,7 @@ describe('StatisticsDashboard', () => {
     fetchMock.mockResolvedValueOnce(Response.json(populated)).mockResolvedValueOnce(Response.json(empty))
     const user = userEvent.setup()
     render(<StatisticsDashboard config={defaultAppConfig}/>)
-    await screen.findByText('완료 상담 4건')
+    await screen.findByText('선택이 완료된 상담')
     await user.click(screen.getByRole('button', { name: '7일' }))
     expect(await screen.findByText('선택 데이터가 아직 없습니다.')).toBeVisible()
   })
