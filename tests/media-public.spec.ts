@@ -104,6 +104,7 @@ test('treatment video focus stays inside an inert catalog dialog and restores on
 
 test('customer media detail is full-size, accessible, and contained at iPad target sizes', async ({ page }) => {
   const config = mediaReadyConfig()
+  await page.addInitScript(() => { sessionStorage.clear(); localStorage.clear() })
   await page.route('**/api/public/config', route => route.fulfill({ json: { source: 'database', version: 11, config } }))
   await page.route('https://media.example.test/**', route => route.fulfill({
     contentType: 'image/svg+xml',
@@ -113,8 +114,6 @@ test('customer media detail is full-size, accessible, and contained at iPad targ
   for (const viewport of [{ width: 1194, height: 834 }, { width: 834, height: 1194 }]) {
     await page.setViewportSize(viewport)
     await page.goto('/')
-    await page.evaluate(() => { sessionStorage.clear(); localStorage.clear() })
-    await page.reload()
     await openCatalogDetail(page)
 
     const dialog = page.getByRole('dialog')

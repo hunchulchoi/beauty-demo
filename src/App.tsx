@@ -10,7 +10,7 @@ import { rankConfiguredTreatments } from './lib/recommend'
 import { loadRuntimeConfig } from './lib/runtime-config'
 import { submitSelection } from './lib/selection-api'
 import { clearSubmissionKey, loadSubmissionKey, resetSubmissionKey } from './lib/selection-state'
-import { defaultAppConfig } from './shared/app-config'
+import { defaultAppConfig, type AppConfig } from './shared/app-config'
 import type { ConsultationReceipt } from './shared/consultation-receipt'
 import type { Answers, Locale, LocalizedText, Screen, Treatment, TreatmentCategory } from './types'
 import './selection.css'
@@ -24,8 +24,9 @@ const dialogGuardCopy: Record<Locale, { first: string, last: string }> = {
   zh: { first: '转到治疗详情第一项', last: '转到治疗详情最后一项' },
 }
 
-export default function App({ initialScreen }: { initialScreen?: Screen }) {
-  const saved = loadProgress(sessionStorage, localStorage)
+export default function App({ initialScreen, preview }: { initialScreen?: Screen; preview?: { config: AppConfig; onAnswers: (answers: Answers) => void } }) {
+  const previewConfig = preview?.config
+  const [saved] = useState(() => preview ? null : loadProgress(sessionStorage, localStorage))
   const [locale, setLocale] = useState<Locale>(saved?.locale ?? 'ko')
   const [screen, setScreen] = useState<Screen>(initialScreen ?? saved?.screen ?? 'welcome')
   const [stepIndex, setStepIndex] = useState(saved?.stepIndex ?? 0)
@@ -33,10 +34,10 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const [detail, setDetail] = useState<Treatment | null>(null)
   const [category, setCategory] = useState<TreatmentCategory | 'all'>('all')
   const [languageMenu, setLanguageMenu] = useState(false)
-  const [config, setConfig] = useState(defaultAppConfig)
+  const [config, setConfig] = useState(previewConfig ?? defaultAppConfig)
   const [configVersion, setConfigVersion] = useState(0)
-  const [configReady, setConfigReady] = useState(false)
-  const [submissionKey, setSubmissionKey] = useState(() => { clearSubmissionKey(localStorage); return loadSubmissionKey(sessionStorage) })
+  const [configReady, setConfigReady] = useState(!!previewConfig)
+  const [submissionKey, setSubmissionKey] = useState(() => { if (preview) return 'preview'; clearSubmissionKey(localStorage); return loadSubmissionKey(sessionStorage) })
   const [selectedTreatmentId, setSelectedTreatmentId] = useState<string | null>(saved?.selectedTreatmentId ?? null)
   const [receipt, setReceipt] = useState<ConsultationReceipt | null>(saved?.receipt ?? null)
   const { treatments } = config
@@ -44,7 +45,13 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
   const surveySteps = resolved.steps
   const effectiveIndex = Math.min(stepIndex, Math.max(0, surveySteps.length - 1))
 
-  useEffect(() => { void loadRuntimeConfig().then(runtime => {
+  useEffect(() => {
+    if (previewConfig) {
+      setConfig(previewConfig); setConfigReady(true)
+      setAnswers(current => resolveSurvey(previewConfig, current).answers)
+      return
+    }
+    void loadRuntimeConfig().then(runtime => {
     setConfig(runtime.config); setConfigVersion(runtime.version); setConfigReady(true)
     if (saved && !saved.receipt) {
       const restored = resolveSurvey(runtime.config, saved.answers)
@@ -53,24 +60,26 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
       setStepIndex(firstMissing < 0 ? Math.min(saved.stepIndex, restored.steps.length - 1) : firstMissing)
       if (firstMissing >= 0 && ['survey', 'results', 'catalog'].includes(saved.screen)) setScreen('survey')
     }
-  }) }, [])
+  }) }, [previewConfig])
+  useEffect(() => { preview?.onAnswers(resolved.answers) }, [resolved.answers, preview?.onAnswers])
   useEffect(() => { document.documentElement.lang = locale }, [locale])
   useEffect(() => {
     if (screen === 'welcome') return
     document.querySelector<HTMLElement>('main h1')?.focus()
   }, [screen, stepIndex, configReady])
   useEffect(() => {
-    if (screen !== 'welcome') saveProgress(sessionStorage, { version: 2, locale, screen, stepIndex, answers, receipt: receipt ?? undefined, selectedTreatmentId: selectedTreatmentId ?? undefined })
-  }, [locale, screen, stepIndex, answers, receipt, selectedTreatmentId])
+    if (!preview && screen !== 'welcome') saveProgress(sessionStorage, { version: 2, locale, screen, stepIndex, answers, receipt: receipt ?? undefined, selectedTreatmentId: selectedTreatmentId ?? undefined })
+  }, [locale, screen, stepIndex, answers, receipt, selectedTreatmentId, !!preview])
   const ranked = useMemo(() => rankConfiguredTreatments(answers, config), [answers, config])
   const selectedLabels = surveySteps.flatMap(step => step.choices.filter(choice => answers[step.id]?.includes(choice.id)).map(choice => tr(choice.label, locale)))
   const recommendedIds = new Set(ranked.slice(0, 3).map(item => item.id))
   const reset = () => {
-    clearProgress(sessionStorage, localStorage); clearSubmissionKey(localStorage); setSubmissionKey(resetSubmissionKey(sessionStorage)); setSelectedTreatmentId(null); setReceipt(null); setLocale('ko'); setScreen('welcome'); setStepIndex(0); setAnswers({}); setDetail(null); setCategory('all')
+    if (!preview) { clearProgress(sessionStorage, localStorage); clearSubmissionKey(localStorage); setSubmissionKey(resetSubmissionKey(sessionStorage)) }
+    setSelectedTreatmentId(null); setReceipt(null); setLocale('ko'); setScreen('welcome'); setStepIndex(0); setAnswers({}); setDetail(null); setCategory('all')
   }
   const DemoNotice = () => <aside className="demo-notice">{tr(uiCopy.demoNotice, locale)}</aside>
   const Header = ({ progress }: { progress?: number }) => <header className="app-header">
-    <div className="brand-navigation"><button className="wordmark" onClick={reset} aria-label="Éclat home"><span>É</span> ÉCLAT</button><a href="/admin">관리자</a></div>
+    <div className="brand-navigation"><button className="wordmark" onClick={reset} aria-label="Éclat home"><span>É</span> ÉCLAT</button>{!preview && <a href="/admin">관리자</a>}</div>
     {progress !== undefined && <div className="progress" role="progressbar" aria-label={tr(uiCopy.consultationProgress, locale)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ transform: `scaleX(${progress / 100})` }}/></div>}
     <div className="header-language">
       <button className="language-chip" aria-expanded={languageMenu} onClick={() => setLanguageMenu(open => !open)}>{locale.toUpperCase()}</button>
@@ -78,10 +87,12 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
     </div>
   </header>
 
+  if (preview && !surveySteps.length) return <main className="shell"><DemoNotice/><section style={{ padding: 32 }}><p role="alert">표시할 질문이 없습니다. 미리보기를 닫고 질문의 표시 조건을 확인해 주세요.</p></section></main>
+
   if (!configReady && screen !== 'welcome' && screen !== 'language') return <main className="shell"><DemoNotice/><p role="status">{tr({ ko: '설문을 불러오는 중…', en: 'Loading your consultation…', ja: '質問を読み込み中…', zh: '正在加载问卷…' }, locale)}</p></main>
 
   if (screen === 'welcome') return <main className="welcome screen-enter">
-    <DemoNotice/><section className="welcome-copy"><div className="welcome-brand"><div className="wordmark large"><span>É</span> ÉCLAT</div><a href="/admin">관리자</a></div><p className="eyebrow">{tr(uiCopy.welcomeEyebrow, locale)}</p>
+    <DemoNotice/><section className="welcome-copy"><div className="welcome-brand"><div className="wordmark large"><span>É</span> ÉCLAT</div>{!preview && <a href="/admin">관리자</a>}</div><p className="eyebrow">{tr(uiCopy.welcomeEyebrow, locale)}</p>
       <h1 tabIndex={-1}>{tr(uiCopy.welcomeTitle, locale)}</h1><p className="lede">{tr(uiCopy.welcomeBody, locale)}</p>
       <div className="welcome-languages" aria-label={tr(uiCopy.languageTitle, locale)}>{locales.map(item => <button key={item.id} aria-label={item.nativeName} aria-pressed={locale === item.id} onClick={() => setLocale(item.id)}>{item.nativeName}</button>)}</div>
       <button className="primary" disabled={!configReady} onClick={() => { setStepIndex(0); setScreen('survey') }}>{tr(uiCopy.start, locale)} <i aria-hidden="true">→</i></button></section>
@@ -140,17 +151,17 @@ export default function App({ initialScreen }: { initialScreen?: Screen }) {
     <div className="results-heading"><p className="eyebrow">{tr(uiCopy.resultsEyebrow, locale)}</p><h1 tabIndex={-1}>{tr(uiCopy.resultsTitle, locale)}</h1><p>{tr(uiCopy.resultsBody, locale)}</p><div className="answer-summary">{selectedLabels.map(label => <span key={label}>{label}</span>)}</div></div>
     <div className="results-grid">{ranked[0] && <Card item={ranked[0]} featured/>}<div className="side-results">{ranked.slice(1,3).map(item => <Card key={item.id} item={item}/>)}</div></div>
     <div className="result-actions"><button className="secondary" onClick={() => setScreen('survey')}>← {tr(uiCopy.back, locale)}</button><button className="primary" onClick={() => setScreen('catalog')}>{tr(uiCopy.viewCatalog, locale)} <i aria-hidden="true">→</i></button></div>
-  </section>{detail && <Detail item={detail} locale={locale} close={() => setDetail(null)} answers={resolved.answers} completeAnswers={validSubmissionAnswers(config, resolved.answers)} configVersion={configVersion} submissionKey={submissionKey} selectedTreatmentId={selectedTreatmentId} onSelected={value => { setSelectedTreatmentId(detail.id); setReceipt(value); setDetail(null); setScreen('handoff') }}/>}</main>
+  </section>{detail && <Detail preview={!!preview} item={detail} locale={locale} close={() => setDetail(null)} answers={resolved.answers} completeAnswers={validSubmissionAnswers(config, resolved.answers)} configVersion={configVersion} submissionKey={submissionKey} selectedTreatmentId={selectedTreatmentId} onSelected={value => { setSelectedTreatmentId(detail.id); setReceipt(value); setDetail(null); setScreen('handoff') }}/>}</main>
 
   const shown = treatments.filter(item => item.visible && (category === 'all' || item.category === category))
   return <main className="shell screen-enter"><DemoNotice/><Header/><section className="catalog-page">
     <div className="catalog-heading"><div><p className="eyebrow">{tr(uiCopy.catalogEyebrow, locale)}</p><h1 tabIndex={-1}>{tr(uiCopy.catalogTitle, locale)}</h1><p>{tr(uiCopy.catalogBody, locale)}</p></div><button className="secondary" onClick={reset}>{tr(uiCopy.newGuest, locale)}</button></div>
     <nav className="category-tabs">{(['all','lifting','skin','contour','body'] as const).map(value => <button key={value} aria-current={category === value ? 'page' : undefined} onClick={() => setCategory(value)}>{tr(categoryLabels[value], locale)}</button>)}</nav>
     <div className="catalog-grid">{shown.map(item => <Card key={item.id} item={item} personalized={Object.values(answers).some(ids => ids?.length) && recommendedIds.has(item.id)}/>)}</div>
-  </section>{detail && <Detail item={detail} locale={locale} close={() => setDetail(null)} answers={resolved.answers} completeAnswers={validSubmissionAnswers(config, resolved.answers)} configVersion={configVersion} submissionKey={submissionKey} selectedTreatmentId={selectedTreatmentId} onSelected={value => { setSelectedTreatmentId(detail.id); setReceipt(value); setDetail(null); setScreen('handoff') }}/>}</main>
+  </section>{detail && <Detail preview={!!preview} item={detail} locale={locale} close={() => setDetail(null)} answers={resolved.answers} completeAnswers={validSubmissionAnswers(config, resolved.answers)} configVersion={configVersion} submissionKey={submissionKey} selectedTreatmentId={selectedTreatmentId} onSelected={value => { setSelectedTreatmentId(detail.id); setReceipt(value); setDetail(null); setScreen('handoff') }}/>}</main>
 }
 
-function Detail({ item, locale, close, answers, completeAnswers, configVersion, submissionKey, selectedTreatmentId, onSelected }: { item: Treatment, locale: Locale, close: () => void, answers: Answers, completeAnswers: boolean, configVersion: number, submissionKey: string, selectedTreatmentId: string | null, onSelected: (receipt: ConsultationReceipt) => void }) {
+function Detail({ preview = false, item, locale, close, answers, completeAnswers, configVersion, submissionKey, selectedTreatmentId, onSelected }: { preview?: boolean, item: Treatment, locale: Locale, close: () => void, answers: Answers, completeAnswers: boolean, configVersion: number, submissionKey: string, selectedTreatmentId: string | null, onSelected: (receipt: ConsultationReceipt) => void }) {
   const [selectionStatus, setSelectionStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(selectedTreatmentId === item.id ? 'saved' : 'idle')
   const dialogRef = useRef<HTMLElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -169,7 +180,10 @@ function Detail({ item, locale, close, answers, completeAnswers, configVersion, 
     if (selectedTreatmentId && selectedTreatmentId !== item.id && !window.confirm(tr(uiCopy.replaceSelection, locale))) return
     setSelectionStatus('saving')
     try {
-      const receipt = await submitSelection({ submissionKey, configVersion, locale, answers, treatmentId: item.id })
+      const receipt: ConsultationReceipt = preview ? {
+        id: 'preview', consultationNumber: 'EC-TEST00', summarySource: 'fallback',
+        summary: { headline: tr(item.name, locale), body: tr(item.subtitle, locale), staffNote: tr({ ko: '미리보기입니다. 실제 상담 기록은 저장되지 않습니다.', en: 'Preview only. No consultation record is saved.', ja: 'プレビューです。相談記録は保存されません。', zh: '仅供预览，不保存咨询记录。' }, locale) },
+      } : await submitSelection({ submissionKey, configVersion, locale, answers, treatmentId: item.id })
       onSelected(receipt); setSelectionStatus('saved')
     } catch { setSelectionStatus('failed') }
   }

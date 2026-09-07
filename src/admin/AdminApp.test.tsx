@@ -66,7 +66,7 @@ describe('AdminApp', () => {
     expect(savedBody.config.treatments.find((item: { id: string }) => item.id === 'ultherapy-prime').image).toBe('https://s3.example/eclat/new.webp')
   })
 
-  it('tests combined survey selections against the unsaved recommendation settings', async () => {
+  it('opens an iPad preview and returns focus to the editor when closed', async () => {
     fetchMock
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(Response.json({ draft: null, published: { version: 2, status: 'published', config: defaultAppConfig } }))
@@ -75,21 +75,11 @@ describe('AdminApp', () => {
     await user.type(screen.getByLabelText('관리자 비밀번호'), 'correct-password')
     await user.click(screen.getByRole('button', { name: '로그인' }))
     await screen.findByRole('heading', { name: '추천 설정' })
-
     await user.click(screen.getByRole('button', { name: '테스트 해보기' }))
-    const tester = screen.getByRole('dialog', { name: '추천 테스트' })
-    expect(tester).toBeVisible()
-
-    await user.click(screen.getByRole('checkbox', { name: '리프팅' }))
-    await user.click(screen.getByRole('checkbox', { name: '탄력 개선' }))
-
-    expect(screen.getByText('선택 2개')).toBeVisible()
-    const results = screen.getAllByTestId('test-recommendation')
-    expect(results).toHaveLength(3)
-    expect(results[0]).toHaveTextContent('Ultherapy Prime')
-
+    expect(screen.getByRole('dialog', { name: 'iPad 미리보기' })).toBeVisible()
+    expect(screen.getByTitle('iPad 고객 화면')).toHaveAttribute('src', '/preview')
     await user.click(screen.getByRole('button', { name: '테스트 닫기' }))
-    expect(screen.queryByRole('dialog', { name: '추천 테스트' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'iPad 미리보기' })).not.toBeInTheDocument()
   })
 
   it('opens statistics and returns to recommendation settings after a statistics error', async () => {
