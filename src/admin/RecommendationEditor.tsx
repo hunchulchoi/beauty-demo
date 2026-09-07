@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { publishIssues, type AppConfig } from '../shared/app-config'
 import { resolveSurvey } from '../shared/survey-flow'
 import type { Answers, Locale, SurveyStep } from '../types'
-import { addQuestion, connectFlow, disconnectFlow, localized, moveQuestion, questionNode, removeChoice, removeQuestion } from './flow-editor'
+import { addQuestion, localized, moveQuestion, removeChoice, removeQuestion } from './flow-editor'
 import { excludeTreatment, moveTreatment, reorderTreatment } from './rule-editor'
 import SortableTreatment from './SortableTreatment'
 import { choiceRanking, setChoiceRanking } from './choice-rankings'
@@ -17,6 +17,14 @@ function QuestionItem({ step, index, selected, choose }: { step: SurveyStep; ind
     <button className="question-grip" aria-label={`${index + 1}단계 순서 드래그`} {...sortable.attributes} {...sortable.listeners}><svg width="16" height="20" viewBox="0 0 16 20" fill="currentColor" aria-hidden="true">{[5,10,15].flatMap(y => [5,11].map(x => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4"/>))}</svg></button>
     <button className="question-link" aria-current={selected ? 'step' : undefined} onClick={choose}><span>{index + 1}단계 · {step.title.ko || '제목 없음'}</span><small>{step.choices.length}개 선택지 · {step.condition ? '조건부 표시' : '항상 표시'}</small></button>
   </li>
+}
+
+function ChoiceRow({ id, label, selected, children }: { id: string; label: string; selected: boolean; children: ReactNode }) {
+  const sortable = useSortable({ id })
+  return <tr ref={sortable.setNodeRef} className={`${selected ? 'answer-selected' : ''} ${sortable.isDragging ? 'choice-dragging' : ''}`} style={{ transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }}>
+    <td><button ref={sortable.setActivatorNodeRef} className="choice-grip" aria-label={`${label} 선택지 순서 드래그`} {...sortable.attributes} {...sortable.listeners}><svg width="16" height="20" viewBox="0 0 16 20" fill="currentColor" aria-hidden="true">{[5,10,15].flatMap(y => [5,11].map(x => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4"/>))}</svg></button></td>
+    {children}
+  </tr>
 }
 
 export default function RecommendationEditor({ config, onChange, upload, liveAnswers = {} }: { config: AppConfig; onChange: (config: AppConfig) => void; upload: (id: string, file: File) => void; liveAnswers?: Answers }) {
@@ -75,16 +83,15 @@ export default function RecommendationEditor({ config, onChange, upload, liveAns
         {selectedStep.condition && <div className="condition-fields"><label>기준 질문<select value={selectedStep.condition.stepId} onChange={e => updateStep(s => { s.condition = { stepId: e.target.value, choiceIds: [] } })}><option value="">앞선 질문 선택</option>{config.surveySteps.slice(0, stepIndex).map((s, i) => <option key={s.id} value={s.id}>{i + 1}단계 · {s.title.ko}</option>)}</select></label><div className="condition-options">{parent?.choices.map(c => <label key={c.id}><input type="checkbox" checked={selectedStep.condition!.choiceIds.includes(c.id)} onChange={e => updateStep(s => { s.condition!.choiceIds = e.target.checked ? [...s.condition!.choiceIds, c.id] : s.condition!.choiceIds.filter(id => id !== c.id) })}/>{c.label.ko}</label>)}</div></div>}
         </section>
         <div className="section-heading connections-heading"><h3>선택지별 추천</h3><button onClick={() => updateStep(s => { s.choices.push({ id: crypto.randomUUID(), label: localized('새 선택지'), caption: localized('선택지 설명'), tags: [], tone: 'stone' }) })}>선택지 추가</button></div>
-        <div className="connections-scroll"><table aria-label="선택지별 연결" className="connections-table"><thead><tr><th scope="col">선택지</th><th scope="col">추천 순위</th><th scope="col">이어서 표시할 질문</th><th scope="col"><span className="sr-only">선택지 관리</span></th></tr></thead><tbody>{selectedStep.choices.map((choice, index) => {
-          const linkedQuestions = config.surveySteps.filter(s => s.condition?.stepId === selectedStep.id && s.condition.choiceIds.includes(choice.id))
-          const availableQuestions = config.surveySteps.slice(stepIndex + 1).filter(s => !s.condition?.stepId || s.condition.stepId === selectedStep.id).filter(s => !linkedQuestions.includes(s))
-          return <tr key={choice.id} className={acceptedAnswers[selectedStep.id]?.includes(choice.id) ? 'answer-selected' : ''}>
+        <DndContext sensors={sensors} onDragEnd={({ active, over }) => {
+          if (!over || active.id === over.id) return
+          const from = selectedStep.choices.findIndex(c => c.id === active.id), to = selectedStep.choices.findIndex(c => c.id === over.id)
+          if (from >= 0 && to >= 0) updateStep(s => { s.choices = arrayMove(s.choices, from, to) })
+        }}><div className="connections-scroll"><table aria-label="선택지별 연결" className="connections-table"><thead><tr><th scope="col"><span className="sr-only">순서</span></th><th scope="col">선택지</th><th scope="col">추천 순위</th><th scope="col"><span className="sr-only">삭제</span></th></tr></thead><SortableContext items={selectedStep.choices.map(c => c.id)} strategy={verticalListSortingStrategy}><tbody>{selectedStep.choices.map((choice, index) => <ChoiceRow key={choice.id} id={choice.id} label={choice.label.ko} selected={!!acceptedAnswers[selectedStep.id]?.includes(choice.id)}>
             <td><div className="choice-field"><input aria-label={`선택지 ${index + 1} 이름`} value={choice.label[locale]} onChange={e => updateStep(s => { s.choices[index].label[locale] = e.target.value })}/><details><summary aria-label={`선택지 ${index + 1} 설명 편집`}>설명</summary><textarea aria-label={`선택지 ${index + 1} 설명`} value={choice.caption[locale]} onChange={e => updateStep(s => { s.choices[index].caption[locale] = e.target.value })}/></details></div></td>
             <td><div className="choice-ranking-field"><button aria-label={`${choice.label.ko} 추천 순서 편집`} onClick={() => openRanking(choice.id)}>추천 순위</button><span>{choiceRanking(config, choice.id).length ? `시술 ${choiceRanking(config, choice.id).length}개` : '설정 안 됨'}</span></div></td>
-            <td>{linkedQuestions.map(s => <div className="linked-question" key={s.id}><span>{config.surveySteps.indexOf(s) + 1}단계 · {s.title.ko}</span><button aria-label={`${choice.label.ko} → ${s.title.ko} 연결 해제`} onClick={() => attempt(() => disconnectFlow(config, selectedStep.id, choice.id, questionNode(s.id)))}>해제</button></div>)}<select aria-label={`${choice.label.ko} 다음 질문 연결`} value="" onChange={e => { if (e.target.value) attempt(() => connectFlow(config, selectedStep.id, choice.id, questionNode(e.target.value))) }}><option value="">{linkedQuestions.length ? '질문 추가 연결' : '추가 질문 없음'}</option>{availableQuestions.map(s => <option key={s.id} value={s.id}>{config.surveySteps.indexOf(s) + 1}단계 · {s.title.ko}</option>)}</select></td>
-            <td><details className="choice-menu"><summary aria-label={`선택지 ${index + 1} 관리`}>관리</summary><button disabled={index === 0} onClick={() => updateStep(s => { [s.choices[index - 1], s.choices[index]] = [s.choices[index], s.choices[index - 1]] })}>위로</button><button disabled={index === selectedStep.choices.length - 1} onClick={() => updateStep(s => { [s.choices[index + 1], s.choices[index]] = [s.choices[index], s.choices[index + 1]] })}>아래로</button><button disabled={selectedStep.choices.length === 1} onClick={() => confirmDelete('이 선택지', () => removeChoice(config, selectedStep.id, choice.id))}>삭제</button></details></td>
-          </tr>
-        })}</tbody></table></div>
+            <td><button className="choice-delete" aria-label={`${choice.label.ko} 선택지 삭제`} disabled={selectedStep.choices.length === 1} onClick={() => confirmDelete('이 선택지', () => removeChoice(config, selectedStep.id, choice.id))}>삭제</button></td>
+          </ChoiceRow>)}</tbody></SortableContext></table></div></DndContext>
         {selectedChoice && <section className="choice-ranking-editor" aria-label="선택지 추천 순위"><div className="section-heading"><h2 ref={rankingHeading} tabIndex={-1}>{selectedChoice.label.ko || '선택지'} 추천 순위</h2><button onClick={closeRanking}>추천 순위 닫기</button></div>
         <p className="inspector-note">이 선택지를 고른 고객에게 추천할 시술입니다. 위에 있는 시술을 우선 추천합니다.</p>
         {rankedIds.length === 0 && <p className="ranking-empty">아직 추천 시술이 없습니다. 아래에서 시술을 추가해 주세요.</p>}
