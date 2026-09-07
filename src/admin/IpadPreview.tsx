@@ -5,9 +5,8 @@ import type { AppConfig } from '../shared/app-config'
 import type { Answers } from '../types'
 import './ipad-preview.css'
 
-const sizes = { landscape: { width: 1194, height: 834 }, portrait: { width: 834, height: 1194 } }
+const portrait = { width: 834, height: 1194 }
 export default function IpadPreview({ config, close, onAnswers }: { config: AppConfig; close: () => void; onAnswers: (answers: Answers) => void }) {
-  const [orientation, setOrientation] = useState<keyof typeof sizes>('landscape')
   const [generation, setGeneration] = useState(0)
   const [available, setAvailable] = useState({ width: 0, height: 0 })
   const [ready, setReady] = useState(false)
@@ -39,11 +38,11 @@ export default function IpadPreview({ config, close, onAnswers }: { config: AppC
     return () => observer.disconnect()
   }, [])
   useEffect(() => dialog.current ? activateDialogFocus(dialog.current, closeButton.current, () => current.current.close(), () => document.querySelector<HTMLButtonElement>('.test-config')) : undefined, [])
-  const size = sizes[orientation]
+  const size = portrait
   const scale = Math.min(available.width / size.width, available.height / size.height, 1)
   return <div className="ipad-preview-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close() }}>
     <section ref={dialog} className="ipad-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="ipad-preview-title">
-      <header className="ipad-preview-toolbar"><div><h2 id="ipad-preview-title">iPad 미리보기</h2><p>저장 전 설정 · 테스트 선택은 기록되지 않습니다.</p></div><div className="ipad-preview-controls"><div className="ipad-orientation" aria-label="iPad 방향"><button ref={firstButton} aria-pressed={orientation === 'landscape'} onClick={() => setOrientation('landscape')}>가로 1194 × 834</button><button aria-pressed={orientation === 'portrait'} onClick={() => setOrientation('portrait')}>세로 834 × 1194</button></div><button onClick={() => { setReady(false); onAnswers({}); setGeneration(value => value + 1) }}>미리보기 처음부터</button><button ref={closeButton} aria-label="테스트 닫기" onClick={close}>닫기</button></div></header>
+      <header className="ipad-preview-toolbar"><div><h2 id="ipad-preview-title">iPad 미리보기</h2><p>세로 iPad 834 × 1194 · 저장 전 설정 · 테스트 선택은 기록되지 않습니다.</p></div><div className="ipad-preview-controls"><button ref={firstButton} onClick={() => { setReady(false); onAnswers({}); setGeneration(value => value + 1) }}>미리보기 처음부터</button><button ref={closeButton} aria-label="테스트 닫기" onClick={close}>닫기</button></div></header>
       <div ref={stage} className="ipad-preview-stage">
         {!ready && <p className="ipad-preview-loading" role="status">고객 화면을 준비하고 있습니다…</p>}
         <div className="ipad-preview-device" style={{ width: size.width * scale, height: size.height * scale, visibility: scale > 0 ? 'visible' : 'hidden' }}>
