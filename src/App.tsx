@@ -4,7 +4,7 @@ import { resolveSurvey, validSubmissionAnswers } from './shared/survey-flow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { categoryLabels, locales, uiCopy } from './data/content'
 import { localize } from './lib/i18n'
-import { activateDialogFocus } from './lib/dialog-focus'
+import { activateDialogFocus, focusDialogEdge } from './lib/dialog-focus'
 import { clearProgress, loadProgress, saveProgress } from './lib/persistence'
 import { rankConfiguredTreatments } from './lib/recommend'
 import { loadRuntimeConfig } from './lib/runtime-config'
@@ -79,7 +79,7 @@ export default function App({ initialScreen, preview }: { initialScreen?: Screen
   }
   const DemoNotice = () => <aside className="demo-notice">{tr(uiCopy.demoNotice, locale)}</aside>
   const Header = ({ progress }: { progress?: number }) => <header className="app-header">
-    <div className="brand-navigation"><button className="wordmark" onClick={reset} aria-label="Éclat home"><span>É</span> ÉCLAT</button></div>
+    <div className="brand-navigation"><button className="wordmark" onClick={reset} aria-label="Éclat home"><span>É</span> ÉCLAT</button>{!preview && <a href="/admin">관리자</a>}</div>
     {progress !== undefined && <div className="progress" role="progressbar" aria-label={tr(uiCopy.consultationProgress, locale)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ transform: `scaleX(${progress / 100})` }}/></div>}
     <div className="header-language">
       <button className="language-chip" aria-expanded={languageMenu} onClick={() => setLanguageMenu(open => !open)}>{locale.toUpperCase()}</button>
@@ -92,7 +92,7 @@ export default function App({ initialScreen, preview }: { initialScreen?: Screen
   if (!configReady && screen !== 'welcome' && screen !== 'language') return <main className="shell"><DemoNotice/><p role="status">{tr({ ko: '설문을 불러오는 중…', en: 'Loading your consultation…', ja: '質問を読み込み中…', zh: '正在加载问卷…' }, locale)}</p></main>
 
   if (screen === 'welcome') return <main className="welcome screen-enter">
-    <DemoNotice/><section className="welcome-copy"><div className="welcome-brand"><div className="wordmark large"><span>É</span> ÉCLAT</div></div><p className="eyebrow">{tr(uiCopy.welcomeEyebrow, locale)}</p>
+    <DemoNotice/><section className="welcome-copy"><div className="welcome-brand"><div className="wordmark large"><span>É</span> ÉCLAT</div>{!preview && <a href="/admin">관리자</a>}</div><p className="eyebrow">{tr(uiCopy.welcomeEyebrow, locale)}</p>
       <h1 tabIndex={-1}>{tr(uiCopy.welcomeTitle, locale)}</h1><p className="lede">{tr(uiCopy.welcomeBody, locale)}</p>
       <div className="welcome-languages" aria-label={tr(uiCopy.languageTitle, locale)}>{locales.map(item => <button key={item.id} aria-label={item.nativeName} aria-pressed={locale === item.id} onClick={() => setLocale(item.id)}>{item.nativeName}</button>)}</div>
       <button className="primary" disabled={!configReady} onClick={() => { setStepIndex(0); setScreen('survey') }}>{tr(uiCopy.start, locale)} <i aria-hidden="true">→</i></button></section>
@@ -164,8 +164,8 @@ export default function App({ initialScreen, preview }: { initialScreen?: Screen
 function Detail({ preview = false, item, locale, close, answers, completeAnswers, configVersion, submissionKey, selectedTreatmentId, onSelected }: { preview?: boolean, item: Treatment, locale: Locale, close: () => void, answers: Answers, completeAnswers: boolean, configVersion: number, submissionKey: string, selectedTreatmentId: string | null, onSelected: (receipt: ConsultationReceipt) => void }) {
   const [selectionStatus, setSelectionStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(selectedTreatmentId === item.id ? 'saved' : 'idle')
   const dialogRef = useRef<HTMLElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  const guardCopy = dialogGuardCopy[locale]
   useEffect(() => {
     const previousBodyOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -187,8 +187,8 @@ function Detail({ preview = false, item, locale, close, answers, completeAnswers
       onSelected(receipt); setSelectionStatus('saved')
     } catch { setSelectionStatus('failed') }
   }
-  return <div className="dialog-backdrop dialog-backdrop--detail" onMouseDown={event => event.target === event.currentTarget && close()}><section ref={dialogRef} className="detail detail--fullscreen" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-    <button ref={closeRef} className="dialog-close" onClick={close} aria-label={tr(uiCopy.close, locale)}>×</button><button type="button" className="detail-jump-to-end" aria-label={dialogGuardCopy[locale].last} onClick={() => panelRef.current?.scrollTo({ top: panelRef.current.scrollHeight })}>끝</button><img src={item.image} alt=""/><div ref={panelRef} className="detail-panel"><div className="detail-copy"><p className="eyebrow">{tr(categoryLabels[item.category], locale)}</p><h2 id="detail-title">{tr(item.name, locale)}</h2><p className="lede">{tr(item.description, locale)}</p>
+  return <div className="dialog-backdrop dialog-backdrop--detail" onMouseDown={event => event.target === event.currentTarget && close()}><button type="button" className="dialog-focus-guard" aria-label={guardCopy.last} onFocus={() => dialogRef.current && focusDialogEdge(dialogRef.current, 'last')}/><section ref={dialogRef} className="detail detail--fullscreen" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <button ref={closeRef} className="dialog-close" onClick={close} aria-label={tr(uiCopy.close, locale)}>×</button><img src={item.image} alt=""/><div className="detail-panel"><div className="detail-copy"><p className="eyebrow">{tr(categoryLabels[item.category], locale)}</p><h2 id="detail-title">{tr(item.name, locale)}</h2><p className="lede">{tr(item.description, locale)}</p>
       <dl><div><dt>{tr(uiCopy.duration, locale)}</dt><dd>{tr(item.duration, locale)}</dd></div><div><dt>{tr(uiCopy.downtime, locale)}</dt><dd>{tr(item.downtime, locale)}</dd></div><div><dt>{tr(uiCopy.pain, locale)}</dt><dd>{tr(item.pain, locale)}</dd></div></dl>
       <TreatmentMedia treatment={item} locale={locale}/>
       <h3>{tr(uiCopy.keyBenefits, locale)}</h3>
@@ -198,5 +198,5 @@ function Detail({ preview = false, item, locale, close, answers, completeAnswers
       {item.prices.map(price => <div className="package" key={price.price}><span>{tr(price.label, locale)}</span><strong>{price.price} <small>KRW</small></strong></div>)}
       <small className="note">{tr(uiCopy.consultationNote, locale)}</small></div>
       {completeAnswers && <div className={`selection-action ${selectionStatus}`} role="status">{selectionStatus === 'saved' ? <strong>{tr(item.name, locale)} {tr(uiCopy.selectedTreatment, locale)}</strong> : <>{selectionStatus === 'failed' && <span>{tr(uiCopy.selectionFailed, locale)}</span>}<button className="primary" disabled={selectionStatus === 'saving'} onClick={() => void select()}>{selectionStatus === 'saving' ? tr(uiCopy.selectingTreatment, locale) : tr(selectionStatus === 'failed' ? uiCopy.retry : uiCopy.selectTreatment, locale)}</button></>}</div>}
-    </div></section></div>
+    </div></section><button type="button" className="dialog-focus-guard" aria-label={guardCopy.first} onFocus={() => dialogRef.current && focusDialogEdge(dialogRef.current, 'first')}/></div>
 }
