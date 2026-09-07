@@ -4,8 +4,9 @@ import type { Locale } from '../src/types.js'
 export type ConsultationSummaryInput = {
   consultationNumber: string
   locale: Locale
-  concerns: string[]
-  goals: string[]
+  responses?: Array<{ question: string; answers: string[] }>
+  concerns?: string[]
+  goals?: string[]
   treatment: { name: string; subtitle: string; duration: string; downtime: string; pain: string }
 }
 
@@ -14,16 +15,18 @@ export interface ConsultationSummaryProvider {
 }
 
 const localeCopy: Record<Locale, { headline: string; body: (input: ConsultationSummaryInput) => string; note: string }> = {
-  ko: { headline: '상담 준비가 완료되었습니다', body: i => `${i.concerns.join(', ')}에 관심이 있으며 ${i.treatment.name} 상담을 선택했습니다.`, note: '시술 적합성과 최종 계획은 의료진 상담에서 확인해 주세요.' },
-  en: { headline: 'Your consultation is ready', body: i => `Interested in ${i.concerns.join(', ')} and selected a consultation for ${i.treatment.name}.`, note: 'Please confirm suitability and the final plan with the medical team.' },
-  ja: { headline: 'カウンセリングの準備ができました', body: i => `${i.concerns.join('、')}に関心があり、${i.treatment.name}の相談を選択しました。`, note: '適応と最終プランは医療スタッフとの相談でご確認ください。' },
-  zh: { headline: '咨询准备已完成', body: i => `关注${i.concerns.join('、')}，并选择了${i.treatment.name}咨询。`, note: '请与医疗团队确认适用性和最终方案。' },
+  ko: { headline: '상담 준비가 완료되었습니다', body: i => `${(i.responses?.flatMap(r => r.answers) ?? i.concerns ?? []).join(', ')}에 관심이 있으며 ${i.treatment.name} 상담을 선택했습니다.`, note: '시술 적합성과 최종 계획은 의료진 상담에서 확인해 주세요.' },
+  en: { headline: 'Your consultation is ready', body: i => `Interested in ${(i.responses?.flatMap(r => r.answers) ?? i.concerns ?? []).join(', ')} and selected a consultation for ${i.treatment.name}.`, note: 'Please confirm suitability and the final plan with the medical team.' },
+  ja: { headline: 'カウンセリングの準備ができました', body: i => `${(i.responses?.flatMap(r => r.answers) ?? i.concerns ?? []).join('、')}に関心があり、${i.treatment.name}の相談を選択しました。`, note: '適応と最終プランは医療スタッフとの相談でご確認ください。' },
+  zh: { headline: '咨询准备已完成', body: i => `关注${(i.responses?.flatMap(r => r.answers) ?? i.concerns ?? []).join('、')}，并选择了${i.treatment.name}咨询。`, note: '请与医疗团队确认适用性和最终方案。' },
 }
 
 export class FallbackSummaryProvider implements ConsultationSummaryProvider {
   async generate(input: ConsultationSummaryInput): Promise<ConsultationSummary> {
     const copy = localeCopy[input.locale]
-    return consultationSummarySchema.parse({ headline: copy.headline, body: copy.body(input), staffNote: copy.note })
+    const text = [...copy.body(input)]
+    const body = text.length > 320 ? `${text.slice(0, 319).join('')}…` : text.join('')
+    return consultationSummarySchema.parse({ headline: copy.headline, body, staffNote: copy.note })
   }
 }
 

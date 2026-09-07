@@ -6,7 +6,7 @@ const submissionSchema = z.object({
   submissionKey: z.uuid(),
   configVersion: z.number().int().nonnegative(),
   locale: z.enum(['ko', 'en', 'ja', 'zh']),
-  answers: z.object({ concern: uniqueNonEmptyIds, goal: uniqueNonEmptyIds }).strict(),
+  answers: z.record(z.string().min(1), uniqueNonEmptyIds).refine(value => Object.keys(value).length > 0),
   treatmentId: z.string().min(1),
 }).strict()
 
@@ -14,7 +14,7 @@ export type SelectionSubmission = {
   submissionKey: string
   configVersion: number
   locale: Locale
-  answers: Required<Pick<Answers, 'concern' | 'goal'>>
+  answers: Answers
   treatmentId: string
 }
 
@@ -24,7 +24,7 @@ export type SelectionStatistics = {
   total: number
   topTreatment: CountedStat | null
   treatments: CountedStat[]
-  choices: Record<'concern' | 'goal', CountedStat[]>
+  choices: Record<string, CountedStat[]>
   combinations: Array<{ choiceId: string; treatmentId: string; count: number }>
   timeline: Array<{ date: string; count: number }>
 }

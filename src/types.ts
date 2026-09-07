@@ -15,7 +15,8 @@ export type SurveyChoice = {
 }
 
 export type SurveyStep = {
-  id: 'concern' | 'goal'
+  id: string
+  condition?: { stepId: string; choiceIds: string[] }
   eyebrow: LocalizedText
   title: LocalizedText
   description: LocalizedText

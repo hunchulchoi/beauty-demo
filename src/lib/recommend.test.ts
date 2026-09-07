@@ -56,3 +56,13 @@ describe('rankTreatments', () => {
       .not.toContain(config.treatments[0].id)
   })
 })
+
+it('scores a reused group for each selected choice and excludes hidden answers', () => {
+  const config = structuredClone(defaultAppConfig)
+  config.choiceGroups.body = 'lifting'
+  config.recommendations = { lifting: ['body-tight', 'sofwave'], natural: ['ultherapy-prime', 'sofwave'] }
+  config.surveySteps[1].condition = { stepId: 'concern', choiceIds: ['texture'] }
+  const ranked = rankConfiguredTreatments({ concern: ['lifting', 'body'], goal: ['natural'] }, config)
+  expect(ranked[0].id).toBe('body-tight')
+  expect(ranked[1].id).toBe('sofwave')
+})

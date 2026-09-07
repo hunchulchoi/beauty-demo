@@ -67,3 +67,13 @@ describe('consultation summary providers', () => {
     await Promise.all([first, second])
   })
 })
+
+it('keeps fallback summaries bounded for an expanded survey', async () => {
+  const input = {
+    consultationNumber: 'EC-7K4M2Q', locale: 'ko' as const,
+    responses: Array.from({ length: 20 }, (_, i) => ({ question: `질문 ${i}`, answers: ['긴 선택지 이름'.repeat(10)] })),
+    treatment: { name: 'Test treatment', subtitle: 'test', duration: '30분', downtime: '없음', pain: '낮음' },
+  }
+  const result = await new FallbackSummaryProvider().generate(input)
+  expect([...result.body].length).toBeLessThanOrEqual(320)
+})

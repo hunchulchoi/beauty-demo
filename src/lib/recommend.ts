@@ -1,3 +1,4 @@
+import { resolveSurvey } from '../shared/survey-flow'
 import type { AppConfig } from '../shared/app-config'
 import type { Answers, Treatment } from '../types'
 
@@ -12,10 +13,10 @@ export function rankTreatments(items: Treatment[], tags: string[]): Treatment[] 
 
 export function rankConfiguredTreatments(answers: Answers, config: AppConfig): Treatment[] {
   const scores = new Map<string, number>()
-  const selectedChoiceIds = Object.values(answers).flatMap(ids => ids ?? [])
+  const selectedChoiceIds = Object.values(resolveSurvey(config, answers).answers).flatMap(ids => ids ?? [])
 
   for (const choiceId of selectedChoiceIds) {
-    const rankedIds = config.recommendations[choiceId] ?? []
+    const rankedIds = config.recommendations[config.choiceGroups[choiceId]] ?? []
     rankedIds.forEach((id, index) => scores.set(id, (scores.get(id) ?? 0) + rankedIds.length - index))
   }
 

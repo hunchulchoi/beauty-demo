@@ -18,3 +18,15 @@ describe('runtime configuration', () => {
     expect(await loadRuntimeConfig(fetcher)).toEqual({ config: defaultAppConfig, version: 0 })
   })
 })
+
+it('falls back when a configuration request stalls', async () => {
+  vi.useFakeTimers()
+  try {
+    const fetcher = vi.fn((_url: RequestInfo | URL, options?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      options?.signal?.addEventListener('abort', () => reject(new Error('timeout')))
+    }))
+    const loading = loadRuntimeConfig(fetcher)
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(await Promise.race([loading, Promise.resolve('still waiting')])).toEqual({ config: defaultAppConfig, version: 0 })
+  } finally { vi.useRealTimers() }
+})

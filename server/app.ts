@@ -1,3 +1,5 @@
+import { isAssetPurpose, type AssetPurpose } from './assets.js'
+import { validSubmissionAnswers } from '../src/shared/survey-flow.js'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer'
 import { defaultAppConfig, parseAppConfig, type AppConfig } from '../src/shared/app-config.js'
@@ -9,7 +11,6 @@ import type { ResilientSummaryProvider } from './consultation-summary.js'
 import type { AdminSession, StoredConfig } from './types.js'
 import { parseTreatmentTranslationInput } from '../src/shared/treatment-translation.js'
 import type { TreatmentTranslationProvider } from './treatment-translation.js'
-import { isAssetPurpose, type AssetPurpose } from './assets.js'
 
 export type ApiRepository = {
   getPublished(): Promise<StoredConfig | null>
@@ -93,21 +94,19 @@ export function createApi({ repository, selectionRepository, summaryProvider, tr
       const submission = parseSelectionSubmission(request.body)
       const config = submission.configVersion === 0 ? defaultAppConfig : (await repository.getVersion(submission.configVersion))?.config
       if (!config) return response.status(400).json({ error: 'invalid_config_version' })
-      const choices = new Map(config.surveySteps.map(step => [step.id, new Set(step.choices.map(choice => choice.id))]))
-      const validAnswers = (['concern', 'goal'] as const).every(step => submission.answers[step].every(id => choices.get(step)?.has(id)))
+      const validAnswers = validSubmissionAnswers(config, submission.answers)
       const treatment = config.treatments.find(item => item.id === submission.treatmentId)
-      if (!validAnswers || !treatment) return response.status(400).json({ error: 'invalid_selection_reference' })
+      if (!validAnswers || !treatment || !treatment.visible) return response.status(400).json({ error: 'invalid_selection_reference' })
       const stored = await selectionRepository.upsert(submission, now())
-      const labels = (stepId: 'concern' | 'goal') => {
-        const step = config.surveySteps.find(item => item.id === stepId)!
-        return submission.answers[stepId].map(id => step.choices.find(choice => choice.id === id)!.label[submission.locale])
-      }
+      const responses = config.surveySteps.filter(step => submission.answers[step.id]?.length).map(step => ({
+        question: step.title[submission.locale],
+        answers: submission.answers[step.id]!.map(id => step.choices.find(c => c.id === id)!.label[submission.locale]),
+      }))
       const consultationNumber = deriveConsultationNumber(submission.submissionKey, consultationNumberSecret)
       const generated = await summaryProvider.generate({
         consultationNumber,
         locale: submission.locale,
-        concerns: labels('concern'),
-        goals: labels('goal'),
+        responses,
         treatment: {
           name: treatment.name[submission.locale], subtitle: treatment.subtitle[submission.locale],
           duration: treatment.duration[submission.locale], downtime: treatment.downtime[submission.locale], pain: treatment.pain[submission.locale],
@@ -137,8 +136,7 @@ export function createApi({ repository, selectionRepository, summaryProvider, tr
 
   app.get('/api/admin/config', authenticated, async (_request, response) => {
     const [draft, published] = await Promise.all([repository.getLatestDraft(), repository.getPublished()])
-    const activeDraft = draft && (!published || draft.version > published.version) ? draft : null
-    response.json({ draft: activeDraft, published })
+    response.json({ draft, published })
   })
 
   app.get('/api/admin/statistics', authenticated, async (request, response) => {
@@ -149,7 +147,7 @@ export function createApi({ repository, selectionRepository, summaryProvider, tr
 
   app.put('/api/admin/config', sameOrigin, authenticated, async (request, response) => {
     try {
-      const config = parseAppConfig(request.body?.config)
+      const config = parseAppConfig(request.body?.config, { draft: true })
       const expectedVersion = request.body?.expectedVersion
       if (expectedVersion !== null && !Number.isInteger(expectedVersion)) return response.status(400).json({ error: 'invalid_version' })
       response.json(await repository.saveDraft(config, expectedVersion))
@@ -162,13 +160,13 @@ export function createApi({ repository, selectionRepository, summaryProvider, tr
   app.post('/api/admin/config/publish', sameOrigin, authenticated, async (request, response) => {
     try {
       if (!Number.isInteger(request.body?.version)) return response.status(400).json({ error: 'invalid_version' })
+      const draft = await repository.getLatestDraft()
+      if (!draft || draft.version !== request.body.version) return response.status(409).json({ error: 'version_conflict' })
+      parseAppConfig(draft.config)
       response.json(await repository.publish(request.body.version))
     } catch (error) {
       if (error instanceof ConfigConflictError) return response.status(409).json({ error: 'version_conflict' })
-      if (error && typeof error === 'object' && 'name' in error && error.name === 'ZodError') {
-        return response.status(400).json({ error: 'invalid_config', details: (error as { issues?: unknown }).issues })
-      }
-      throw error
+      response.status(400).json({ error: 'invalid_config' })
     }
   })
 

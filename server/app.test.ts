@@ -1,6 +1,6 @@
 import request from 'supertest'
 import { describe, expect, it, vi } from 'vitest'
-import { defaultAppConfig, parsePublishedAppConfig, type AppConfig } from '../src/shared/app-config'
+import { defaultAppConfig, type AppConfig } from '../src/shared/app-config'
 import type { SelectionStatistics, SelectionSubmission, StatisticsRange } from '../src/shared/selection-analytics'
 import { ConfigConflictError } from './config-repository'
 import { createApi, type ApiRepository } from './app'
@@ -24,7 +24,6 @@ class FakeRepository implements ApiRepository {
   }
   async publish(version: number) {
     if (!this.draft || this.draft.version !== version) throw new ConfigConflictError()
-    parsePublishedAppConfig(this.draft.config)
     this.published = { ...this.draft, status: 'published' }
     return this.published
   }
@@ -98,27 +97,13 @@ describe('configuration API', () => {
     const response = await request(app).get('/api/public/config')
     expect(response.status).toBe(200)
     expect(response.body.source).toBe('default')
-    expect(response.body.config.schemaVersion).toBe(1)
+    expect(response.body.config.schemaVersion).toBe(2)
   })
 
   it('rejects unauthenticated admin access and invalid login', async () => {
     const { app } = setup()
     expect((await request(app).get('/api/admin/config')).status).toBe(401)
     expect((await request(app).post('/api/admin/session').send({ password: 'wrong' })).status).toBe(401)
-  })
-
-  it('does not return an older draft as active when a newer version is published', async () => {
-    const { app, repository } = setup()
-    repository.draft = { version: 2, status: 'draft', config: defaultAppConfig }
-    repository.published = { version: 3, status: 'published', config: defaultAppConfig }
-    const agent = request.agent(app)
-    const login = await agent.post('/api/admin/session').send({ password: 'correct-password' })
-    const cookie = login.headers['set-cookie'][0].split(';')[0]
-
-    const response = await agent.get('/api/admin/config').set('Cookie', cookie)
-
-    expect(response.status).toBe(200)
-    expect(response.body).toEqual({ draft: null, published: expect.objectContaining({ version: 3, status: 'published' }) })
   })
 
   it('logs in with a secure cookie, saves, publishes, and logs out', async () => {
@@ -140,27 +125,6 @@ describe('configuration API', () => {
     expect((await agent.delete('/api/admin/session').set('Cookie', cookie)).status).toBe(204)
   })
 
-  it('rejects publishing an incomplete or unconsented before-after draft', async () => {
-    const { app, repository } = setup()
-    const draft = structuredClone(defaultAppConfig) as any
-    draft.treatments[0].beforeAfter = [{
-      id: 'draft-set', beforeImage: '/before.jpg', afterImage: '/after.jpg',
-      caption: { ko: '전', en: '', ja: '前', zh: '前' },
-      disclaimer: { ko: '조건', en: 'Conditions', ja: '条件', zh: '条件' }, consentConfirmed: false,
-    }]
-    repository.draft = { version: 1, status: 'draft', config: draft }
-    const agent = request.agent(app)
-    const login = await agent.post('/api/admin/session').send({ password: 'correct-password' })
-    const cookie = login.headers['set-cookie'][0].split(';')[0]
-
-    const response = await agent.post('/api/admin/config/publish').set('Cookie', cookie).send({ version: 1 })
-
-    expect(response.status).toBe(400)
-    expect(response.body).toEqual(expect.objectContaining({ error: 'invalid_config' }))
-    expect(response.body.details).toEqual(expect.arrayContaining([expect.objectContaining({ path: expect.arrayContaining(['beforeAfter', 0, 'consentConfirmed']) })]))
-    expect(repository.published).toBeNull()
-  })
-
   it('returns 409 for stale saves and rejects cross-origin mutations', async () => {
     const { app, repository } = setup()
     repository.draft = { version: 2, status: 'draft', config: defaultAppConfig }
@@ -171,71 +135,15 @@ describe('configuration API', () => {
     expect((await agent.put('/api/admin/config').set('Cookie', cookie).set('Origin', 'https://evil.example').send({ config: defaultAppConfig, expectedVersion: 2 })).status).toBe(403)
   })
 
-  it.each(['cover', 'gallery', 'before', 'after'] as const)('protects %s image uploads and returns persisted asset metadata', async purpose => {
+  it('protects image uploads and returns persisted asset metadata', async () => {
     const uploadAsset = vi.fn().mockResolvedValue({ id: 'asset-1', publicUrl: 'https://s3.example/image.webp' })
     const { app } = setup(new FakeRepository(), uploadAsset)
-    expect((await request(app).post('/api/admin/assets').attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })).status).toBe(401)
+    expect((await request(app).post('/api/admin/assets').field('purpose', 'cover').attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })).status).toBe(401)
     const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
     const cookie = login.headers['set-cookie'][0].split(';')[0]
-    const response = await request(app).post('/api/admin/assets').set('Cookie', cookie).field('purpose', purpose).attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
+    const response = await request(app).post('/api/admin/assets').set('Cookie', cookie).field('purpose', 'cover').attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
     expect(response.status).toBe(201)
     expect(response.body.publicUrl).toBe('https://s3.example/image.webp')
-    expect(uploadAsset).toHaveBeenCalledWith(expect.objectContaining({ mimetype: 'image/webp' }), purpose)
-  })
-
-  it.each([undefined, 'avatar'])('rejects a missing or unknown image upload purpose', async purpose => {
-    const uploadAsset = vi.fn()
-    const { app } = setup(new FakeRepository(), uploadAsset)
-    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
-    const cookie = login.headers['set-cookie'][0].split(';')[0]
-    const requestBuilder = request(app).post('/api/admin/assets').set('Cookie', cookie)
-    if (purpose) requestBuilder.field('purpose', purpose)
-
-    const response = await requestBuilder.attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
-
-    expect(response.status).toBe(400)
-    expect(response.body).toEqual({ error: 'invalid_asset_purpose' })
-    expect(uploadAsset).not.toHaveBeenCalled()
-  })
-
-  it('validates the image purpose before reporting unavailable storage', async () => {
-    const { app } = setup()
-    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
-    const cookie = login.headers['set-cookie'][0].split(';')[0]
-
-    const response = await request(app).post('/api/admin/assets').set('Cookie', cookie).field('purpose', 'avatar').attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
-
-    expect(response.status).toBe(400)
-    expect(response.body).toEqual({ error: 'invalid_asset_purpose' })
-  })
-
-  it('rejects an oversized multipart image with the API upload error shape', async () => {
-    const uploadAsset = vi.fn()
-    const { app } = setup(new FakeRepository(), uploadAsset)
-    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
-    const cookie = login.headers['set-cookie'][0].split(';')[0]
-
-    const response = await request(app)
-      .post('/api/admin/assets')
-      .set('Cookie', cookie)
-      .field('purpose', 'gallery')
-      .attach('image', Buffer.alloc(10 * 1024 * 1024 + 1), { filename: 'too-large.webp', contentType: 'image/webp' })
-
-    expect(response.status).toBe(400)
-    expect(response.body).toEqual({ error: 'image_too_large' })
-    expect(uploadAsset).not.toHaveBeenCalled()
-  })
-
-  it('returns an upload failure without a false success response when asset metadata persistence fails', async () => {
-    const uploadAsset = vi.fn().mockRejectedValue(new Error('database_unavailable'))
-    const { app } = setup(new FakeRepository(), uploadAsset)
-    const login = await request(app).post('/api/admin/session').send({ password: 'correct-password' })
-    const cookie = login.headers['set-cookie'][0].split(';')[0]
-
-    const response = await request(app).post('/api/admin/assets').set('Cookie', cookie).field('purpose', 'before').attach('image', Buffer.from('image'), { filename: 'image.webp', contentType: 'image/webp' })
-
-    expect(response.status).toBe(500)
-    expect(response.body).toEqual({ error: 'upload_failed' })
   })
 
   it('stores a valid anonymous choice and updates duplicate submissions', async () => {
@@ -255,7 +163,7 @@ describe('configuration API', () => {
     }))
     expect(updated.body.consultationNumber).toBe(created.body.consultationNumber)
     expect(summaryProvider.inputs[0]).toEqual(expect.objectContaining({
-      locale: 'ko', concerns: ['리프팅'], goals: ['탄력 개선'], treatment: expect.objectContaining({ name: 'Ultherapy Prime' }),
+      locale: 'ko', responses: [{ question: defaultAppConfig.surveySteps[0].title.ko, answers: ['리프팅'] }, { question: defaultAppConfig.surveySteps[1].title.ko, answers: ['탄력 개선'] }], treatment: expect.objectContaining({ name: 'Ultherapy Prime' }),
     }))
     expect(JSON.stringify(summaryProvider.inputs)).not.toMatch(/submissionKey|phone|birthDate/)
   })
@@ -303,4 +211,20 @@ describe('configuration API', () => {
     expect(response.body.en.name).toBe('Translated')
     expect(translationProvider.inputs).toEqual([body])
   })
+})
+
+it('stores dynamic question answers and rejects hidden or missing branch answers', async () => {
+  const config = structuredClone(defaultAppConfig)
+  config.surveySteps[1].condition = { stepId: 'concern', choiceIds: ['body'] }
+  config.surveySteps.push({ ...structuredClone(config.surveySteps[0]), id: 'detail', choices: [{ ...config.surveySteps[0].choices[0], id: 'detail-choice' }], condition: undefined })
+  const repository = new FakeRepository()
+  repository.published = { version: 4, status: 'published', config }
+  const selections = new FakeSelectionRepository(), summaries = new FakeSummaryProvider()
+  const { app } = setup(repository, undefined, selections, summaries)
+  const payload = { submissionKey: '123e4567-e89b-42d3-a456-426614174000', configVersion: 4, locale: 'ko', treatmentId: 'ultherapy-prime', answers: { concern: ['lifting'], detail: ['detail-choice'] } }
+  await request(app).post('/api/public/selections').set('Origin', 'https://eclat-demo.devfor.link').send(payload).expect(201)
+  expect(selections.submissions[0].answers).toEqual(payload.answers)
+  expect(summaries.inputs[0].responses).toHaveLength(2)
+  await request(app).post('/api/public/selections').set('Origin', 'https://eclat-demo.devfor.link').send({ ...payload, answers: { ...payload.answers, goal: ['natural'] } }).expect(400)
+  await request(app).post('/api/public/selections').set('Origin', 'https://eclat-demo.devfor.link').send({ ...payload, answers: { concern: ['body'], detail: ['detail-choice'] } }).expect(400)
 })

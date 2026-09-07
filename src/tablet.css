@@ -104,7 +104,6 @@ button {
 
 .detail {
   animation: detail-sheet-enter 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
 }
 
 .dialog-backdrop {
@@ -308,5 +307,84 @@ button:active,
 
   .choice-card {
     min-height: 145px;
+  }
+}
+
+/* Semantic color roles preserve the warm Éclat palette while meeting AA contrast. */
+:root {
+  color-scheme: light;
+  --color-ink: #241f1a;
+  --color-paper: #f2eee7;
+  --color-muted: #65584c;
+  --color-subtle: #5f544a;
+  --color-accent: #6f523b;
+  --color-focus: #765033;
+}
+
+body {
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+.eyebrow,
+.survey-actions span,
+.detail dt,
+.note,
+.handoff-note,
+.consultation-number small,
+.price-row strong small {
+  color: var(--color-muted);
+}
+
+.choice-card small,
+.choice-card em {
+  color: var(--color-subtle);
+}
+
+:focus-visible {
+  outline-color: var(--color-focus);
+}
+
+.choice-card:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+main h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
+::selection {
+  background: #d8c1ad;
+  color: var(--color-ink);
+}
+
+@media (max-width: 480px) {
+  .treatment-card:not(.featured) {
+    grid-template-columns: 1fr;
+  }
+
+  .treatment-card:not(.featured) > img {
+    height: 210px;
+    min-height: 210px;
+  }
+
+  .treatment-copy {
+    padding: 22px;
+    background: #faf8f4;
+  }
+
+  .card-meta {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .price-row {
+    gap: 16px;
+  }
+
+  .price-row button {
+    flex: 0 0 auto;
   }
 }

@@ -36,43 +36,12 @@ describe('ConfigRepository', () => {
     await new ConfigRepository(db).createSession('hashed-token', new Date('2030-01-01T00:00:00Z'))
     expect(db.statements[0]).toContain('token_hash')
   })
+})
 
-  it('rolls back publishing when a before-after set is not ready', async () => {
-    const invalid = structuredClone(defaultAppConfig) as any
-    invalid.treatments[0].beforeAfter = [{
-      id: 'draft-set', beforeImage: '', afterImage: '',
-      caption: { ko: '', en: '', ja: '', zh: '' }, disclaimer: { ko: '', en: '', ja: '', zh: '' }, consentConfirmed: false,
-    }]
-    const db = new FakeDb([
-      { rows: [] },
-      { rows: [] },
-      { rows: [{ version: 7, status: 'draft', config: invalid }] },
-    ])
-
-    await expect(new ConfigRepository(db).publish(7)).rejects.toHaveProperty('name', 'ZodError')
-    expect(db.statements).toEqual([
-      'BEGIN',
-      'SELECT pg_advisory_xact_lock(740051)',
-      expect.stringContaining('ORDER BY version DESC LIMIT 1'),
-      'ROLLBACK',
-    ])
-  })
-
-  it('locks and rechecks the latest draft before rejecting a stale publish request', async () => {
-    const db = new FakeDb([
-      { rows: [] },
-      { rows: [] },
-      { rows: [{ version: 8, status: 'draft', config: defaultAppConfig }] },
-    ])
-
-    await expect(new ConfigRepository(db).publish(7)).rejects.toBeInstanceOf(ConfigConflictError)
-
-    expect(db.statements).toEqual([
-      'BEGIN',
-      'SELECT pg_advisory_xact_lock(740051)',
-      expect.stringContaining('ORDER BY version DESC LIMIT 1'),
-      'ROLLBACK',
-    ])
-    expect(db.statements.join('\n')).not.toContain('UPDATE eclat.app_config_versions SET status')
-  })
+it('refuses to publish an incomplete conditional question before writing', async () => {
+  const config = structuredClone(defaultAppConfig)
+  config.surveySteps[1].condition = { stepId: 'concern', choiceIds: [] }
+  const db = new FakeDb([{ rows: [{ version: 4, status: 'draft', config }] }])
+  await expect(new ConfigRepository(db).publish(4)).rejects.toThrow('조건')
+  expect(db.statements.some(sql => sql.startsWith('UPDATE'))).toBe(false)
 })

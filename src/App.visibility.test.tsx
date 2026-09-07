@@ -13,6 +13,7 @@ describe('public treatment visibility', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ source: 'database', version: 4, config })))
     render(<App initialScreen="catalog" />)
 
+    await screen.findByText('Thermage FLX')
     await waitFor(() => expect(screen.queryByText('Ultherapy Prime')).not.toBeInTheDocument())
     expect(screen.getByText('Thermage FLX')).toBeVisible()
   })

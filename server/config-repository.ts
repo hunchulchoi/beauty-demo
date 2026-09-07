@@ -1,4 +1,4 @@
-import { parseAppConfig, parsePublishedAppConfig, type AppConfig } from '../src/shared/app-config.js'
+import { parseAppConfig, type AppConfig } from '../src/shared/app-config.js'
 import type { AdminSession, StoredConfig } from './types.js'
 import type { AssetRecord } from './assets.js'
 
@@ -21,7 +21,7 @@ function stored(row: ConfigRow): StoredConfig {
   return {
     version: Number(row.version),
     status: row.status,
-    config: parseAppConfig(row.config),
+    config: parseAppConfig(row.config, { draft: row.status === 'draft' }),
     createdAt: row.created_at,
     publishedAt: row.published_at,
   }
@@ -46,7 +46,7 @@ export class ConfigRepository {
   }
 
   async saveDraft(config: AppConfig, expectedVersion: number | null): Promise<StoredConfig> {
-    parseAppConfig(config)
+    parseAppConfig(config, { draft: true })
     await this.db.query('BEGIN')
     try {
       await this.db.query('SELECT pg_advisory_xact_lock(740051)')
@@ -67,24 +67,15 @@ export class ConfigRepository {
   }
 
   async publish(draftVersion: number): Promise<StoredConfig> {
-    await this.db.query('BEGIN')
-    try {
-      await this.db.query('SELECT pg_advisory_xact_lock(740051)')
-      const latest = await this.db.query<ConfigRow>('SELECT * FROM eclat.app_config_versions ORDER BY version DESC LIMIT 1')
-      const draft = latest.rows[0]
-      if (!draft || Number(draft.version) !== draftVersion || draft.status !== 'draft') throw new ConfigConflictError()
-      parsePublishedAppConfig(draft.config)
-      const result = await this.db.query<ConfigRow>(
-        `UPDATE eclat.app_config_versions SET status = 'published', published_at = now() WHERE version = $1 AND status = 'draft' RETURNING *`,
-        [draftVersion],
-      )
-      if (!result.rows[0]) throw new ConfigConflictError()
-      await this.db.query('COMMIT')
-      return stored(result.rows[0])
-    } catch (error) {
-      await this.db.query('ROLLBACK')
-      throw error
-    }
+    const draft = await this.db.query<ConfigRow>("SELECT * FROM eclat.app_config_versions WHERE version = $1 AND status = 'draft'", [draftVersion])
+    if (!draft.rows[0]) throw new ConfigConflictError()
+    parseAppConfig(draft.rows[0].config)
+    const result = await this.db.query<ConfigRow>(
+      `UPDATE eclat.app_config_versions SET status = 'published', published_at = now() WHERE version = $1 AND status = 'draft' AND config = $2::jsonb RETURNING *`,
+      [draftVersion, JSON.stringify(draft.rows[0].config)],
+    )
+    if (!result.rows[0]) throw new ConfigConflictError()
+    return stored(result.rows[0])
   }
 
   async createSession(tokenHash: string, expiresAt: Date): Promise<void> {

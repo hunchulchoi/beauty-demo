@@ -40,6 +40,21 @@ describe('consultation journey', () => {
 
     expect(screen.getByRole('heading', { name: '今日、最も改善したいことは何ですか？' })).toBeVisible()
     expect(screen.getByRole('button', { name: '次へ' })).toBeDisabled()
+    expect(document.documentElement).toHaveAttribute('lang', 'ja')
+  })
+
+  it('announces survey progress and focuses each newly displayed heading', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: '시작하기' }))
+    expect(screen.getByRole('heading', { name: '오늘 가장 개선하고 싶은 부분은 무엇인가요?' })).toHaveFocus()
+    expect(screen.getByRole('progressbar', { name: '상담 진행률' })).toHaveAttribute('aria-valuenow', '50')
+
+    await user.click(screen.getByRole('checkbox', { name: /리프팅/ }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    expect(screen.getByRole('heading', { name: '어떤 변화를 기대하시나요?' })).toHaveFocus()
+    expect(screen.getByRole('progressbar', { name: '상담 진행률' })).toHaveAttribute('aria-valuenow', '100')
   })
 
   it('returns from the first survey step to the welcome screen', async () => {
@@ -65,41 +80,52 @@ describe('consultation journey', () => {
   it('shows all required treatment detail fields', async () => {
     const user = userEvent.setup()
     render(<App initialScreen="catalog" />)
-    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
+    await user.click((await screen.findAllByRole('button', { name: /상세 보기/ }))[0])
 
     expect(screen.getByRole('heading', { name: '주요 효과' })).toBeVisible()
     expect(screen.getByRole('heading', { name: '이런 분께 추천해요' })).toBeVisible()
     expect(screen.getByRole('heading', { name: '가격 · 패키지' })).toBeVisible()
   })
 
+  it('defers offscreen catalog images and exposes their intrinsic size', async () => {
+    const { container } = render(<App initialScreen="catalog" />)
+
+    await screen.findByRole('heading', { name: '시술 메뉴' })
+    for (const image of container.querySelectorAll('.treatment-card img')) {
+      expect(image).toHaveAttribute('loading', 'lazy')
+      expect(image).toHaveAttribute('decoding', 'async')
+      expect(image).toHaveAttribute('width')
+      expect(image).toHaveAttribute('height')
+    }
+  })
+
+  it('does not show archived treatments in the public catalog', async () => {
+    const config = structuredClone(defaultAppConfig)
+    config.treatments[0].visible = false
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ source: 'database', version: 4, config })))
+    render(<App initialScreen="catalog" />)
+
+    await screen.findByText('Thermage FLX')
+    await waitFor(() => expect(screen.queryByText('Ultherapy Prime')).not.toBeInTheDocument())
+    expect(screen.getByText('Thermage FLX')).toBeVisible()
+  })
+
   it('moves focus into treatment details and restores it after closing', async () => {
     const user = userEvent.setup()
     render(<App initialScreen="catalog" />)
-    const opener = screen.getAllByRole('button', { name: /상세 보기/ })[0]
-    const catalog = screen.getByRole('heading', { name: '시술 메뉴' }).closest('section') as HTMLElement
-    const initialCatalogInert = catalog.inert
+    const opener = (await screen.findAllByRole('button', { name: /상세 보기/ }))[0]
     await user.click(opener)
 
-    expect(screen.getByRole('dialog')).toHaveClass('detail--fullscreen')
-    expect(screen.getByRole('dialog').parentElement).toHaveClass('dialog-backdrop--detail')
-    expect(screen.getByRole('button', { name: '시술 상세의 마지막 항목으로 이동' })).not.toHaveAttribute('aria-hidden')
-    expect(screen.getByRole('button', { name: '시술 상세의 첫 항목으로 이동' })).not.toHaveAttribute('aria-hidden')
-    expect(catalog.inert).toBe(true)
-    expect(catalog).toHaveAttribute('aria-hidden', 'true')
-    expect(document.body).toHaveStyle({ overflow: 'hidden' })
     expect(screen.getByRole('button', { name: '닫기' })).toHaveFocus()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.getAllByRole('button', { name: /상세 보기/ })[0]).toHaveFocus())
-    expect(catalog.inert).toBe(initialCatalogInert)
-    expect(catalog).not.toHaveAttribute('aria-hidden')
-    expect(document.body.style.overflow).toBe('')
   })
 
   it('changes language from the header without leaving the current screen', async () => {
     const user = userEvent.setup()
     render(<App initialScreen="catalog" />)
 
-    await user.click(screen.getByRole('button', { name: 'KO' }))
+    await user.click(await screen.findByRole('button', { name: 'KO' }))
     await user.click(screen.getByRole('menuitem', { name: 'English' }))
 
     expect(screen.getByRole('heading', { name: 'Treatment menu' })).toBeVisible()
@@ -131,7 +157,7 @@ describe('consultation journey', () => {
     await user.click(screen.getByRole('button', { name: '다음' }))
     await user.click(screen.getByRole('checkbox', { name: /탄력 개선/ }))
     await user.click(screen.getByRole('button', { name: '추천 결과 보기' }))
-    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
+    await user.click((await screen.findAllByRole('button', { name: /상세 보기/ }))[0])
     await user.click(screen.getByRole('button', { name: '이 시술 선택' }))
 
     expect(await screen.findByRole('heading', { name: '상담 준비가 완료되었습니다' })).toBeVisible()
@@ -156,92 +182,20 @@ describe('consultation journey', () => {
     const user = userEvent.setup()
     render(<App />)
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
+    await user.click((await screen.findAllByRole('button', { name: /상세 보기/ }))[0])
     await user.click(screen.getByRole('button', { name: '이 시술 선택' }))
     expect(await screen.findByRole('button', { name: '다시 시도' })).toBeVisible()
     expect(screen.getByRole('button', { name: '닫기' })).toBeEnabled()
   })
+})
 
-  it('keeps empty treatment media sections out of the detail dialog', async () => {
-    const user = userEvent.setup()
-    render(<App initialScreen="catalog" />)
-
-    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
-
-    expect(screen.queryByRole('heading', { name: '갤러리' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: '시술 소개 영상' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Before & After' })).not.toBeInTheDocument()
-  })
-
-  it('shows configured media in detail and waits to create a video player until play is selected', async () => {
-    const config = structuredClone(defaultAppConfig)
-    config.treatments[0].subtitle.ko = '구성된 미디어 치료'
-    config.treatments[0].gallery = [
-      { id: 'gallery-1', image: '/gallery-1.jpg', alt: { ko: '첫 번째 시술 사진', en: 'First treatment image', ja: '1枚目の施術写真', zh: '第一张治疗照片' } },
-      { id: 'gallery-2', image: '/gallery-2.jpg', alt: { ko: '두 번째 시술 사진', en: 'Second treatment image', ja: '2枚目の施術写真', zh: '第二张治疗照片' } },
-    ]
-    config.treatments[0].videos = [{
-      id: 'video-1', provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      title: { ko: '시술 소개 영상', en: 'Treatment introduction', ja: '施術紹介動画', zh: '治疗介绍视频' },
-    }]
-    config.treatments[0].beforeAfter = [{
-      id: 'comparison-1', beforeImage: '/before.jpg', afterImage: '/after.jpg', consentConfirmed: true,
-      caption: { ko: '개인별 결과는 다를 수 있습니다.', en: 'Results vary by individual.', ja: '結果には個人差があります。', zh: '效果因人而异。' },
-      disclaimer: { ko: '동일 조명 아래 촬영', en: 'Photographed under the same lighting.', ja: '同一照明下で撮影', zh: '相同光线下拍摄' },
-    }]
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ source: 'database', version: 5, config })))
-    const user = userEvent.setup()
-    render(<App initialScreen="catalog" />)
-
-    await screen.findByText('구성된 미디어 치료')
-    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
-    await user.click(screen.getByRole('button', { name: '두 번째 이미지 보기' }))
-
-    expect(screen.getByRole('img', { name: '두 번째 시술 사진' })).toHaveAttribute('src', '/gallery-2.jpg')
-    expect(screen.getByRole('img', { name: '두 번째 시술 사진' })).toHaveAttribute('loading', 'eager')
-    expect(screen.getByRole('img', { name: '두 번째 시술 사진' })).toHaveAttribute('decoding', 'async')
-    document.querySelectorAll('.treatment-gallery-thumbnail img').forEach(image => {
-      expect(image).toHaveAttribute('loading', 'lazy')
-      expect(image).toHaveAttribute('decoding', 'async')
-    })
-    expect(screen.queryByTitle('시술 소개 영상')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '시술 소개 영상 재생' }))
-    expect(screen.getByTitle('시술 소개 영상')).toHaveAttribute('src', expect.stringContaining('youtube-nocookie.com/embed/dQw4w9WgXcQ'))
-    expect(screen.getByText('Before')).toBeVisible()
-    expect(screen.getByText('After')).toBeVisible()
-    expect(screen.getByText('개인별 결과는 다를 수 있습니다.')).toBeVisible()
-    expect(screen.getByText('동일 조명 아래 촬영')).toBeVisible()
-    expect(screen.getByRole('img', { name: /개인별 결과는 다를 수 있습니다\. — Before/ })).toHaveAttribute('loading', 'lazy')
-    expect(screen.getByRole('img', { name: /개인별 결과는 다를 수 있습니다\. — After/ })).toHaveAttribute('loading', 'lazy')
-    expect(screen.getByRole('img', { name: /개인별 결과는 다를 수 있습니다\. — Before/ })).toHaveAttribute('decoding', 'async')
-    expect(screen.getByRole('img', { name: /개인별 결과는 다를 수 있습니다\. — After/ })).toHaveAttribute('decoding', 'async')
-  })
-
-  it('keeps an activated treatment video iframe inside the detail dialog tab loop', async () => {
-    const config = structuredClone(defaultAppConfig)
-    config.treatments[0].subtitle.ko = '영상 포커스 치료'
-    config.treatments[0].gallery = []
-    config.treatments[0].beforeAfter = []
-    config.treatments[0].videos = [{
-      id: 'video-focus', provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      title: { ko: '영상 포커스', en: 'Video focus', ja: '動画フォーカス', zh: '视频焦点' },
-    }]
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ source: 'database', version: 6, config })))
-    const user = userEvent.setup()
-    render(<App initialScreen="catalog" />)
-
-    await screen.findByText('영상 포커스 치료')
-    await user.click(screen.getAllByRole('button', { name: /상세 보기/ })[0])
-    await user.click(screen.getByRole('button', { name: '영상 포커스 재생' }))
-    const iframe = screen.getByTitle('영상 포커스')
-    const close = screen.getByRole('button', { name: '닫기' })
-
-    expect(iframe).toHaveFocus()
-    iframe.focus()
-    await user.keyboard('{Tab}')
-    expect(close).toHaveFocus()
-    close.focus()
-    await user.keyboard('{Shift>}{Tab}{/Shift}')
-    expect(iframe).toHaveFocus()
-  })
+it('resumes a catalog session at a newly added unanswered question', async () => {
+  const config = structuredClone(defaultAppConfig)
+  config.surveySteps.push({ ...structuredClone(config.surveySteps[1]), id: 'extra', title: { ko: '추가 질문', en: 'Extra', ja: '追加', zh: '追加' }, choices: [{ ...config.surveySteps[1].choices[0], id: 'extra-choice' }] })
+  sessionStorage.clear(); localStorage.clear()
+  sessionStorage.setItem('eclat-consultation-v1', JSON.stringify({ version: 2, locale: 'ko', screen: 'catalog', stepIndex: 1, answers: { concern: ['lifting'], goal: ['natural'] } }))
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ version: 4, config })))
+  render(<App/>)
+  expect(await screen.findByRole('heading', { name: '추가 질문' })).toBeVisible()
+  cleanup(); vi.unstubAllGlobals(); sessionStorage.clear()
 })

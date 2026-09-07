@@ -84,7 +84,7 @@ describe('managed app configuration', () => {
       consentConfirmed: false,
     }]
 
-    expect(parseAppConfig(draft).treatments[0].beforeAfter[0]).toEqual(draft.treatments[0].beforeAfter[0])
+    expect(parseAppConfig(draft, { draft: true }).treatments[0].beforeAfter[0]).toEqual(draft.treatments[0].beforeAfter[0])
     expect(() => parsePublishedAppConfig(draft)).toThrow()
   })
 
@@ -98,7 +98,7 @@ describe('managed app configuration', () => {
       disclaimer: { ko: '', en: '', ja: '', zh: '' },
     }]
 
-    expect(parseAppConfig(draft).treatments[0].beforeAfter[0].consentConfirmed).toBe(false)
+    expect(parseAppConfig(draft, { draft: true }).treatments[0].beforeAfter[0].consentConfirmed).toBe(false)
   })
 
   it('publishes a before-after set only after all content and consent are present', () => {
@@ -149,7 +149,7 @@ describe('managed app configuration', () => {
       title: { ko: '영상', en: 'Video', ja: '動画', zh: '视频' },
     }]
 
-    expect(parseAppConfig(draft).treatments[0].videos[0].url).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    expect(parseAppConfig(draft, { draft: true }).treatments[0].videos[0].url).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
   })
 
   it.each([

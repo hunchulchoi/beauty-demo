@@ -5,7 +5,7 @@ import type { QueryResult } from './config-repository.js'
 export type SelectionQueryAdapter = { query<T = unknown>(text: string, params?: unknown[]): Promise<QueryResult<T>> }
 type CountRow = { count: string | number }
 type RankedRow = CountRow & { id: string }
-type ChoiceRow = RankedRow & { step: 'concern' | 'goal' }
+type ChoiceRow = RankedRow & { step: string }
 type CombinationRow = CountRow & { choice_id: string; treatment_id: string }
 type TimelineRow = CountRow & { date: string | Date }
 
@@ -70,10 +70,7 @@ export class SelectionRepository {
       total,
       topTreatment: treatments[0] ?? null,
       treatments,
-      choices: {
-        concern: choiceResult.rows.filter(row => row.step === 'concern').map(counted),
-        goal: choiceResult.rows.filter(row => row.step === 'goal').map(counted),
-      },
+      choices: Object.fromEntries([...new Set(choiceResult.rows.map(row => row.step))].map(step => [step, choiceResult.rows.filter(row => row.step === step).map(counted)])),
       combinations: combinationResult.rows.map(row => ({ choiceId: row.choice_id, treatmentId: row.treatment_id, count: number(row.count) })),
       timeline: timelineResult.rows.map(row => ({ date: row.date instanceof Date ? row.date.toISOString().slice(0, 10) : row.date, count: number(row.count) })),
     }

@@ -1,8 +1,8 @@
+import { parseTreatmentVideoUrl } from './video-url.js'
 import { z } from 'zod'
 import { surveySteps } from '../data/content.js'
 import { treatments } from '../data/treatments.js'
 import type { SurveyStep, Treatment } from '../types.js'
-import { parseTreatmentVideoUrl } from './video-url.js'
 
 const localizedTextSchema = z.object({
   ko: z.string().trim().min(1),
@@ -11,12 +11,7 @@ const localizedTextSchema = z.object({
   zh: z.string().trim().min(1),
 })
 
-const localizedDraftTextSchema = z.object({
-  ko: z.string(),
-  en: z.string(),
-  ja: z.string(),
-  zh: z.string(),
-})
+const draftTextSchema = z.object({ ko: z.string(), en: z.string(), ja: z.string(), zh: z.string() })
 
 function isAllowedImageUrl(value: string): boolean {
   if (/[\u0000-\u001F\u007F]/.test(value)) return false
@@ -35,17 +30,18 @@ const draftImageUrlSchema = z.string().trim().refine(value => value === '' || is
 
 const surveyChoiceSchema = z.object({
   id: z.string().trim().min(1),
-  label: localizedTextSchema,
-  caption: localizedTextSchema,
+  label: draftTextSchema,
+  caption: draftTextSchema,
   tags: z.array(z.string()),
   tone: z.enum(['stone', 'rose', 'sage', 'bronze']),
 })
 
 const surveyStepSchema = z.object({
-  id: z.enum(['concern', 'goal']),
-  eyebrow: localizedTextSchema,
-  title: localizedTextSchema,
-  description: localizedTextSchema,
+  id: z.string().trim().min(1),
+  condition: z.object({ stepId: z.string(), choiceIds: z.array(z.string()) }).optional(),
+  eyebrow: draftTextSchema,
+  title: draftTextSchema,
+  description: draftTextSchema,
   choices: z.array(surveyChoiceSchema).min(1),
 })
 
@@ -78,8 +74,8 @@ const beforeAfterDraftSchema = z.object({
   id: z.string().trim().min(1),
   beforeImage: draftImageUrlSchema,
   afterImage: draftImageUrlSchema,
-  caption: localizedDraftTextSchema,
-  disclaimer: localizedDraftTextSchema,
+  caption: draftTextSchema,
+  disclaimer: draftTextSchema,
   consentConfirmed: z.boolean().default(false),
 })
 
@@ -113,10 +109,13 @@ const treatmentSchema = z.object({
 })
 
 const appConfigSchema = z.object({
-  schemaVersion: z.literal(1),
-  surveySteps: z.array(surveyStepSchema).length(2),
+  schemaVersion: z.literal(2),
+  surveySteps: z.array(surveyStepSchema).min(1),
   treatments: z.array(treatmentSchema).min(3),
   recommendations: z.record(z.string(), z.array(z.string())),
+  recommendationGroups: z.record(z.string(), z.object({ name: z.string() })),
+  choiceGroups: z.record(z.string(), z.string()),
+  layout: z.record(z.string(), z.object({ x: z.number().finite(), y: z.number().finite() })).default({}),
   globalOrder: z.array(z.string()).min(3),
 }).superRefine((config, context) => {
   const treatmentIds = config.treatments.map(item => item.id)
@@ -132,6 +131,12 @@ const appConfigSchema = z.object({
   if (new Set(config.globalOrder).size !== config.globalOrder.length || config.globalOrder.some(id => !treatmentIdSet.has(id))) {
     context.addIssue({ code: 'custom', path: ['globalOrder'], message: 'Global order contains invalid treatment IDs' })
   }
+  if (new Set(config.surveySteps.map(s => s.id)).size !== config.surveySteps.length) {
+    context.addIssue({ code: 'custom', path: ['surveySteps'], message: 'Question IDs must be unique' })
+  }
+  for (const [choice, group] of Object.entries(config.choiceGroups)) {
+    if (!choiceIds.includes(choice) || !Object.hasOwn(config.recommendationGroups, group)) context.addIssue({ code: 'custom', path: ['choiceGroups', choice], message: 'Invalid group connection' })
+  }
   for (const [index, treatment] of config.treatments.entries()) {
     for (const [field, items] of [['gallery', treatment.gallery], ['videos', treatment.videos], ['beforeAfter', treatment.beforeAfter]] as const) {
       const ids = items.map(item => item.id)
@@ -141,7 +146,7 @@ const appConfigSchema = z.object({
     }
   }
   for (const [choiceId, rankedIds] of Object.entries(config.recommendations)) {
-    if (!choiceIds.includes(choiceId) || new Set(rankedIds).size !== rankedIds.length || rankedIds.some(id => !treatmentIdSet.has(id))) {
+    if (!Object.hasOwn(config.recommendationGroups, choiceId) || new Set(rankedIds).size !== rankedIds.length || rankedIds.some(id => !treatmentIdSet.has(id))) {
       context.addIssue({ code: 'custom', path: ['recommendations', choiceId], message: 'Recommendation contains invalid references' })
     }
   }
@@ -149,10 +154,13 @@ const appConfigSchema = z.object({
 
 export type RecommendationMap = Record<string, string[]>
 export type AppConfig = {
-  schemaVersion: 1
+  schemaVersion: 2
   surveySteps: SurveyStep[]
   treatments: Treatment[]
   recommendations: RecommendationMap
+  recommendationGroups: Record<string, { name: string }>
+  choiceGroups: Record<string, string>
+  layout: Record<string, { x: number; y: number }>
   globalOrder: string[]
 }
 
@@ -166,29 +174,49 @@ function initialRecommendations(): RecommendationMap {
 }
 
 export const defaultAppConfig: AppConfig = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   surveySteps,
   treatments: treatments.map(item => ({ ...item, visible: true })),
   recommendations: initialRecommendations(),
+  recommendationGroups: Object.fromEntries(surveySteps.flatMap(s => s.choices.map(c => [c.id, { name: `${c.label.ko} 추천` }]))),
+  choiceGroups: Object.fromEntries(surveySteps.flatMap(s => s.choices.map(c => [c.id, c.id]))),
+  layout: {},
   globalOrder: [...treatments].sort((a, b) => a.order - b.order).map(item => item.id),
 }
 
-export function parseAppConfig(value: unknown): AppConfig {
-  return appConfigSchema.parse(value) as AppConfig
+export function publishIssues(config: AppConfig): string[] {
+  const issues: string[] = []
+  if (!config.treatments.some(t => t.visible)) issues.push('고객에게 표시할 시술을 최소 1개 유지해 주세요.')
+  for (const treatment of config.treatments) {
+    if (treatment.beforeAfter.some(set => !beforeAfterPublishedSchema.safeParse(set).success)) issues.push(`${treatment.name.ko}: Before & After 이미지·다국어 설명·사용 동의를 확인해 주세요.`)
+  }
+  const complete = (text: Record<string, string>) => Object.values(text).every(v => v.trim())
+  config.surveySteps.forEach((step, index) => {
+    const name = step.title.ko || `${index + 1}번째 질문`
+    if (![step.title, step.description, step.eyebrow].every(complete) || step.choices.some(c => !complete(c.label) || !complete(c.caption))) issues.push(`${name}: 모든 언어의 질문과 선택지를 입력해 주세요.`)
+    if (step.condition) {
+      const parent = config.surveySteps.slice(0, index).find(s => s.id === step.condition!.stepId)
+      if (!parent || !step.condition.choiceIds.length || new Set(step.condition.choiceIds).size !== step.condition.choiceIds.length || step.condition.choiceIds.some(id => !parent.choices.some(c => c.id === id))) issues.push(`${name}: 앞선 질문의 표시 조건을 연결해 주세요.`)
+    }
+  })
+  if (Object.values(config.recommendationGroups).some(g => !g.name.trim())) issues.push('추천 그룹 이름을 입력해 주세요.')
+  return issues
 }
 
-export function parsePublishedAppConfig(value: unknown): AppConfig {
-  const config = parseAppConfig(value)
-  config.treatments.forEach((treatment, treatmentIndex) => {
-    treatment.beforeAfter.forEach((set, setIndex) => {
-      const result = beforeAfterPublishedSchema.safeParse(set)
-      if (!result.success) {
-        throw new z.ZodError(result.error.issues.map(issue => ({
-          ...issue,
-          path: ['treatments', treatmentIndex, 'beforeAfter', setIndex, ...issue.path],
-        })))
-      }
-    })
-  })
+export function parseAppConfig(value: unknown, options: { draft?: boolean } = {}): AppConfig {
+  let input = value
+  if (input && typeof input === 'object' && 'schemaVersion' in input && input.schemaVersion === 1) {
+    const old = input as unknown as { surveySteps: SurveyStep[]; recommendations: RecommendationMap }
+    input = { ...old, schemaVersion: 2,
+      recommendationGroups: Object.fromEntries(Object.keys(old.recommendations).map(id => [id, { name: `${old.surveySteps.flatMap(s => s.choices).find(c => c.id === id)?.label.ko ?? id} 추천` }])),
+      choiceGroups: Object.fromEntries(Object.keys(old.recommendations).map(id => [id, id])), layout: {} }
+  }
+  const config = appConfigSchema.parse(input) as AppConfig
+  if (!options.draft) {
+    const issues = publishIssues(config)
+    if (issues.length) throw new Error(issues.join('\n'))
+  }
   return config
 }
+
+export const parsePublishedAppConfig = (value: unknown): AppConfig => parseAppConfig(value)

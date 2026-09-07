@@ -9,3 +9,9 @@ test-results
 playwright-report
 docs
 *.tsbuildinfo
+
+.worktrees
+.agents
+.codex
+.cursor
+.playwright-cli

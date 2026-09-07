@@ -8,7 +8,7 @@ const screens: Screen[] = ['welcome', 'language', 'survey', 'results', 'catalog'
 function validAnswers(value: unknown): value is Answers {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   return Object.entries(value).every(([key, ids]) =>
-    (key === 'concern' || key === 'goal') && Array.isArray(ids) && ids.every(id => typeof id === 'string'),
+    key.length > 0 && Array.isArray(ids) && ids.every(id => typeof id === 'string'),
   )
 }
 
@@ -19,7 +19,7 @@ function isProgress(value: unknown): value is AppProgress {
   return data.version === 2
     && locales.includes(data.locale as Locale)
     && screens.includes(data.screen as Screen)
-    && Number.isInteger(data.stepIndex) && Number(data.stepIndex) >= 0 && Number(data.stepIndex) <= 1
+    && Number.isInteger(data.stepIndex) && Number(data.stepIndex) >= 0
     && validAnswers(data.answers)
     && receiptValid
     && (data.selectedTreatmentId === undefined || typeof data.selectedTreatmentId === 'string')

@@ -6,4 +6,4 @@ health="$(curl --fail --silent --show-error "${base_url}/api/health")"
 config="$(curl --fail --silent --show-error "${base_url}/api/public/config")"
 
 [[ "$health" == *'"ok":true'* ]]
-[[ "$config" == *'"schemaVersion":1'* ]]
+[[ "$config" == *'"schemaVersion":2'* ]]

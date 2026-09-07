@@ -22,6 +22,7 @@ export const uiCopy = {
   showResults: text('추천 결과 보기', 'View my recommendations', 'おすすめを見る', '查看推荐结果'),
   selectionHint: text('하나 이상 선택해 주세요', 'Select at least one option', '1つ以上お選びください', '请至少选择一项'),
   selectionCount: text('{count}개 선택', '{count} selected', '{count}件選択', '已选择{count}项'),
+  consultationProgress: text('상담 진행률', 'Consultation progress', '相談の進行状況', '咨询进度'),
   resultsEyebrow: text('CURATED FOR YOU', 'CURATED FOR YOU', 'CURATED FOR YOU', 'CURATED FOR YOU'),
   resultsTitle: text('당신을 위한 추천', 'Selected for you', 'あなたへのおすすめ', '为您甄选'),
   resultsBody: text('선택하신 관심사를 바탕으로 우선순위를 정했습니다. 상담 시 의료진과 함께 최종 계획을 확인해 주세요.', 'Prioritized from your selections. Confirm your final plan with the medical team.', '選択内容をもとに優先順位を整えました。最終プランは医療スタッフとご確認ください。', '已根据您的选择排序，请与医疗团队确认最终方案。'),
