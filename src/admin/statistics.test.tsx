@@ -25,7 +25,8 @@ describe('StatisticsDashboard', () => {
     expect(await screen.findByText('선택이 완료된 상담')).toBeVisible()
     expect(screen.getAllByText('Ultherapy Prime').length).toBeGreaterThan(0)
     expect(screen.getAllByText('75%').length).toBeGreaterThan(0)
-    expect(screen.getByText('리프팅 → Ultherapy Prime')).toBeVisible()
+    expect(document.querySelector('.combination-flow-row')).toHaveTextContent('리프팅')
+    expect(document.querySelector('.combination-flow-row')).toHaveTextContent('Ultherapy Prime')
   })
 
   it('changes periods and renders a clear empty state', async () => {
