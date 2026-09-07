@@ -15,7 +15,7 @@ test('administrator edits both survey stages on iPad', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '추천 설정' })).toBeVisible()
   await page.getByRole('button', { name: /2단계 ·/ }).click()
   await expect(page.getByLabel('선택지 1 이름')).toHaveValue('자연스러운 변화')
-  await page.getByRole('button', { name: '리프팅 추천 순서 편집' }).first().click()
+  await page.getByRole('button', { name: '자연스러운 변화 추천 순서 편집' }).first().click()
   await page.getByTestId('ranked-treatment').first().getByRole('button', { name: '아래로 이동' }).click()
   await page.getByRole('button', { name: '초안 저장' }).click()
   await expect(page.getByText('초안 v2 저장됨')).toBeVisible()

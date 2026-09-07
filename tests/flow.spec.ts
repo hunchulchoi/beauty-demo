@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { defaultAppConfig } from '../src/shared/app-config'
 
-async function admin(page: Page) {
-  let saved = structuredClone(defaultAppConfig)
+async function admin(page: Page, initial = defaultAppConfig) {
+  let saved = structuredClone(initial)
   await page.route('**/api/admin/session', route => route.fulfill({ status: 204 }))
   await page.route('**/api/admin/config', route => {
     if (route.request().method() === 'PUT') { saved = route.request().postDataJSON().config; return route.fulfill({ json: { version: 2, status: 'draft', config: saved } }) }
@@ -37,7 +37,7 @@ test('conditional customer flow removes stale descendant answers and submits dyn
 })
 
 
-test('table connects groups and conditional questions, edits rankings and saves without changing canvas layout', async ({ page }) => {
+test('table edits choice rankings and conditional questions while preserving canvas layout', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   const saved = await admin(page)
   await expect(page.getByRole('table', { name: '선택지별 연결' })).toBeVisible()
@@ -50,54 +50,66 @@ test('table connects groups and conditional questions, edits rankings and saves 
   await page.getByLabel('바디', { exact: true }).check()
   await expect(page.getByText('1단계에서 ‘바디’ 중 하나라도 선택하면 표시합니다.')).toBeVisible()
   await page.getByRole('button', { name: /1단계 ·/ }).click()
-  await page.getByLabel('리프팅 추천 그룹').selectOption('body')
   await page.getByLabel('리프팅 다음 질문 연결').selectOption(defaultAppConfig.surveySteps[1].id)
   await page.getByRole('button', { name: '리프팅 추천 순서 편집', exact: true }).click()
-  await expect(page.getByLabel('그룹 이름')).toHaveValue(defaultAppConfig.recommendationGroups.body.name)
-  const originalRank = [...defaultAppConfig.recommendations.body]
+  await expect(page.getByRole('heading', { name: '리프팅 추천 순위', exact: true })).toBeVisible()
+  const originalRank = [...defaultAppConfig.recommendations.lifting]
   await page.getByTestId('ranked-treatment').first().getByRole('button', { name: '아래로 이동' }).click()
-  await page.getByRole('button', { name: '그룹 편집 닫기' }).click()
+  await page.getByRole('button', { name: '추천 순위 닫기' }).click()
   await expect(page.getByLabel('그룹 이름')).toHaveCount(0)
   await page.getByRole('button', { name: '초안 저장' }).click()
   await expect(page.getByText('초안 v2 저장됨')).toBeVisible()
-  expect(saved().choiceGroups.lifting).toBe('body')
+  expect(saved().choiceGroups.lifting).toBe('lifting')
   expect(saved().surveySteps[1].condition).toEqual({ stepId: 'concern', choiceIds: ['lifting'] })
   expect(saved().surveySteps[2].condition).toEqual({ stepId: 'concern', choiceIds: ['body'] })
-  expect(saved().recommendations.body.slice(0, 2)).toEqual([originalRank[1], originalRank[0]])
+  expect(saved().recommendations.lifting.slice(0, 2)).toEqual([originalRank[1], originalRank[0]])
   expect(saved().layout).toEqual(defaultAppConfig.layout)
   await page.reload(); await page.getByLabel('관리자 비밀번호').fill('test'); await page.getByRole('button', { name: '로그인', exact: true }).click()
-  await expect(page.getByLabel('리프팅 추천 그룹')).toHaveValue('body')
+  await page.getByRole('button', { name: '리프팅 추천 순서 편집' }).click()
+  await expect(page.getByTestId('ranked-treatment').first()).toContainText(defaultAppConfig.treatments.find(t => t.id === originalRank[1])!.name.ko)
+  await page.getByRole('button', { name: '추천 순위 닫기' }).click()
   await page.getByRole('button', { name: /2단계 ·/ }).click()
   await expect(page.getByText('1단계에서 ‘리프팅’ 중 하나라도 선택하면 표시합니다.')).toBeVisible()
   await page.getByRole('button', { name: '질문 위로' }).click()
   await expect(page.getByRole('alert')).toContainText('조건의 기준 질문이 먼저')
 })
 
-test('groups can be created, reused and deleted; undo restores questions and links', async ({ page }) => {
-  const saved = await admin(page)
-  await page.getByText('추천 그룹 관리', { exact: false }).click()
-  await page.getByRole('button', { name: '추천 그룹 추가', exact: true }).click()
-  await page.getByLabel('그룹 이름').fill('맞춤 그룹')
-  await page.getByRole('button', { name: '그룹 편집 닫기' }).click()
-  await page.getByLabel('리프팅 추천 그룹').selectOption({ label: '맞춤 그룹' })
-  await page.getByLabel('바디 추천 그룹').selectOption({ label: '맞춤 그룹' })
-  await page.getByRole('button', { name: '바디 추천 순서 편집', exact: true }).click()
-  await expect(page.getByText(/연결된 선택지 2개/)).toBeVisible()
-  await page.getByRole('button', { name: '그룹 삭제', exact: true }).click()
-  await expect(page.getByRole('button', { name: '삭제 확인' })).toBeFocused()
-  await page.getByRole('button', { name: '삭제 확인' }).click()
-  await expect(page.getByLabel('리프팅 추천 그룹')).toHaveValue('')
+test('shared legacy rankings become independent and empty choices can be configured', async ({ page }) => {
+  const initial = structuredClone(defaultAppConfig)
+  initial.choiceGroups.body = initial.choiceGroups.lifting
+  const saved = await admin(page, initial)
+  await expect(page.getByText('추천 그룹 관리', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('columnheader', { name: '추천 그룹' })).toHaveCount(0)
+  const original = [...initial.recommendations.lifting]
+  await page.getByRole('button', { name: '리프팅 추천 순서 편집' }).click()
+  await page.getByTestId('ranked-treatment').first().getByRole('button', { name: '추천에서 제외' }).click()
+  await page.getByRole('button', { name: '추천 순위 닫기' }).click()
+  await page.getByRole('button', { name: '바디 추천 순서 편집' }).click()
+  await expect(page.getByTestId('ranked-treatment')).toHaveCount(original.length)
+  await page.getByRole('button', { name: '추천 순위 닫기' }).click()
+  await page.getByRole('button', { name: '선택지 추가', exact: true }).click()
+  await page.getByRole('button', { name: '새 선택지 추천 순서 편집' }).click()
+  await expect(page.getByText('아직 추천 시술이 없습니다. 아래에서 시술을 추가해 주세요.')).toBeVisible()
+  const treatment = initial.treatments[0]
+  await page.getByRole('button', { name: `${treatment.name.ko} 추가`, exact: true }).click()
+  await expect(page.getByTestId('ranked-treatment')).toHaveCount(1)
   await page.getByRole('button', { name: '실행 취소', exact: true }).click()
-  await expect(page.getByLabel('리프팅 추천 그룹')).not.toHaveValue('')
+  await expect(page.getByTestId('ranked-treatment')).toHaveCount(0)
+  await page.getByRole('button', { name: '다시 실행', exact: true }).click()
+  await page.getByRole('button', { name: '초안 저장' }).click()
+  await expect(page.getByText('초안 v2 저장됨')).toBeVisible()
+  expect(saved().recommendations.body).toEqual(original)
+  expect(saved().recommendations.lifting).toEqual(original.slice(1))
+  const newChoice = saved().surveySteps[0].choices.at(-1)!
+  expect(saved().recommendations[saved().choiceGroups[newChoice.id]]).toEqual([treatment.id])
+  await page.getByRole('button', { name: '추천 순위 닫기' }).click()
   await page.getByRole('button', { name: '질문 삭제', exact: true }).click()
+  await expect(page.getByRole('button', { name: '삭제 확인' })).toBeFocused()
   await page.getByRole('button', { name: '삭제 확인' }).click()
   await expect(page.getByRole('button', { name: '질문 삭제', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: '실행 취소', exact: true }).click()
   await page.getByRole('button', { name: /1단계 ·/ }).click()
-  await page.getByRole('button', { name: '초안 저장' }).click()
-  await expect(page.getByText('초안 v2 저장됨')).toBeVisible()
-  expect(saved().surveySteps).toEqual(defaultAppConfig.surveySteps)
-  expect(saved().choiceGroups.lifting).toBe(saved().choiceGroups.body)
+  await expect(page.getByRole('button', { name: '새 선택지 추천 순서 편집' })).toBeVisible()
 })
 
 test('tablet table editing and preview remain usable without page overflow', async ({ browser }) => {
@@ -105,7 +117,6 @@ test('tablet table editing and preview remain usable without page overflow', asy
   const page = await context.newPage()
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await admin(page)
-  await page.getByLabel('리프팅 추천 그룹').selectOption('body')
   await page.screenshot({ path: '/tmp/settings-ipad-landscape.png', fullPage: true })
   await page.setViewportSize({ width: 834, height: 1194 })
   await expect(page.getByRole('table', { name: '선택지별 연결' })).toBeVisible()

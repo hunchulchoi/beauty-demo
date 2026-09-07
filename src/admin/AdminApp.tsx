@@ -1,3 +1,4 @@
+import { normalizeChoiceRankings } from './choice-rankings'
 import RecommendationEditor from './RecommendationEditor'
 import { resolveSurvey } from '../shared/survey-flow'
 import { useEffect, useRef, useState } from 'react'
@@ -67,16 +68,18 @@ export default function AdminApp() {
       await login(password)
       const loaded = await loadAdminConfig()
       const selected = [loaded.draft, loaded.published].filter((item): item is NonNullable<typeof item> => item !== null).sort((a, b) => b.version - a.version)[0]
-      if (selected) { setConfig(structuredClone(selected.config)); setVersion(selected.version) }
-      setDirty(false); setLiveAnswers({})
-      setAuthenticated(true); setStatus('')
+      const next = normalizeChoiceRankings(structuredClone(selected?.config ?? defaultAppConfig))
+      const migrated = !!selected && JSON.stringify(next) !== JSON.stringify(selected.config)
+      setConfig(next); setVersion(selected?.version ?? null)
+      setDirty(migrated); setLiveAnswers({})
+      setAuthenticated(true); setStatus(migrated ? '선택지별 추천 순위로 전환되었습니다. 초안을 저장해 주세요.' : '')
     } catch { setStatus('비밀번호를 확인해 주세요.') }
   }
 
   const save = async () => {
     if (saving) return
     setSaving(true); setStatus('저장 중…')
-    try { const stored = await saveAdminConfig(config, version); setVersion(stored.version); setDirty(currentConfig.current !== config); setStatus(currentConfig.current === config ? `초안 v${stored.version} 저장됨` : `초안 v${stored.version} 저장됨 · 추가 변경을 저장해 주세요`) }
+    try { const stored = await saveAdminConfig(normalizeChoiceRankings(config), version); setVersion(stored.version); setDirty(currentConfig.current !== config); setStatus(currentConfig.current === config ? `초안 v${stored.version} 저장됨` : `초안 v${stored.version} 저장됨 · 추가 변경을 저장해 주세요`) }
     catch (error) { setStatus(error instanceof Error && error.message === 'version_conflict' ? '다른 변경이 먼저 저장되었습니다. 새로고침해 주세요.' : '저장하지 못했습니다.') }
     finally { setSaving(false) }
   }

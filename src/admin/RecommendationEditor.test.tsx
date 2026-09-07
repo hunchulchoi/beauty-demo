@@ -18,14 +18,19 @@ it('edits the original questions and adds a question with undo', async () => {
   cleanup()
 })
 
-it('shows connections in a table and opens only the chosen group for ranking', async () => {
-  function Harness() { const [config, setConfig] = useState(structuredClone(defaultAppConfig)); return <RecommendationEditor config={config} onChange={setConfig} upload={() => {}}/> }
+it('edits one choice independently when existing choices share a ranking', async () => {
+  const initial = structuredClone(defaultAppConfig)
+  initial.choiceGroups.body = initial.choiceGroups.lifting
+  function Harness() { const [config, setConfig] = useState(initial); return <RecommendationEditor config={config} onChange={setConfig} upload={() => {}}/> }
   render(<Harness/>); const user = userEvent.setup()
-  expect(screen.getByRole('table', { name: '선택지별 연결' })).toBeInTheDocument()
-  expect(screen.queryByLabelText('그룹 이름')).not.toBeInTheDocument()
+  expect(screen.queryByText(/추천 그룹 관리/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('columnheader', { name: '추천 그룹' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '리프팅 추천 순서 편집' }))
-  expect(screen.getByLabelText('그룹 이름')).toHaveValue(defaultAppConfig.recommendationGroups.lifting.name)
-  await user.click(screen.getByRole('button', { name: '그룹 편집 닫기' }))
-  expect(screen.queryByLabelText('그룹 이름')).not.toBeInTheDocument()
+  const originalFirst = screen.getAllByTestId('ranked-treatment')[0].textContent
+  fireEvent.click(screen.getAllByTestId('ranked-treatment')[0].querySelector('button[aria-label="아래로 이동"]')!)
+  expect(screen.getAllByTestId('ranked-treatment')[0].textContent).not.toBe(originalFirst)
+  await user.click(screen.getByRole('button', { name: '추천 순위 닫기' }))
+  await user.click(screen.getByRole('button', { name: '바디 추천 순서 편집' }))
+  expect(screen.getAllByTestId('ranked-treatment')[0].textContent).toBe(originalFirst)
   cleanup()
 })

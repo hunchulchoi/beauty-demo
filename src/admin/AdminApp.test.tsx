@@ -199,3 +199,28 @@ it('keeps edits made during a draft save dirty until they are saved too', async 
   expect(screen.getByRole('button', { name: '게시' })).toBeDisabled()
   cleanup(); vi.unstubAllGlobals()
 })
+
+it('requires saving a migrated draft before publishing its normalized rankings', async () => {
+  const draft = structuredClone(defaultAppConfig)
+  draft.choiceGroups.body = draft.choiceGroups.lifting
+  draft.recommendationGroups.unused = { name: '' }
+  draft.recommendations.unused = []
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json({ draft: { version: 5, status: 'draft', config: draft }, published: null }))
+    .mockResolvedValueOnce(Response.json({ version: 6, status: 'draft', config: defaultAppConfig }))
+  vi.stubGlobal('fetch', fetchMock)
+  const user = userEvent.setup(); render(<AdminApp/>)
+  try {
+    await user.type(screen.getByLabelText('관리자 비밀번호'), 'password')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    await screen.findByLabelText('질문 제목')
+    expect(screen.getByRole('button', { name: '게시' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: '초안 저장' }))
+    await screen.findByText('초안 v6 저장됨')
+    const saved = JSON.parse(fetchMock.mock.calls[2][1].body).config
+    expect(saved.choiceGroups.body).not.toBe(saved.choiceGroups.lifting)
+    expect(saved.recommendationGroups.unused).toBeUndefined()
+    expect(screen.getByRole('button', { name: '게시' })).toBeEnabled()
+  } finally { cleanup(); vi.unstubAllGlobals() }
+})
