@@ -36,7 +36,7 @@ describe('AdminApp', () => {
     await user.click(screen.getByRole('button', { name: '로그인' }))
     await screen.findByRole('heading', { name: '추천 설정' })
 
-    await user.click(screen.getAllByRole('button', { name: '추천 순서 편집' })[0])
+    await user.click(screen.getAllByRole('button', { name: '리프팅 추천 순서 편집' })[0])
     const firstCard = screen.getAllByTestId('ranked-treatment')[0]
     fireEvent.click(firstCard.querySelector('button[aria-label="아래로 이동"]')!)
     await user.click(screen.getByRole('button', { name: '초안 저장' }))
@@ -59,7 +59,7 @@ describe('AdminApp', () => {
     await user.click(screen.getByRole('button', { name: '로그인' }))
     await screen.findByRole('heading', { name: '추천 설정' })
 
-    await user.click(screen.getAllByRole('button', { name: '추천 순서 편집' })[0])
+    await user.click(screen.getAllByRole('button', { name: '리프팅 추천 순서 편집' })[0])
     await user.upload(screen.getByLabelText('Ultherapy Prime 이미지 변경'), new File(['image'], 'new.webp', { type: 'image/webp' }))
     await user.click(screen.getByRole('button', { name: '초안 저장' }))
     const savedBody = JSON.parse(fetchMock.mock.calls[3][1].body)

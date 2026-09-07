@@ -1,4 +1,4 @@
-import FlowEditor from './FlowEditor'
+import RecommendationEditor from './RecommendationEditor'
 import { resolveSurvey } from '../shared/survey-flow'
 import { useEffect, useRef, useState } from 'react'
 import { activateDialogFocus } from '../lib/dialog-focus'
@@ -106,7 +106,7 @@ export default function AdminApp() {
   return <main className="admin-shell">
     <header className="admin-header"><div><p className="admin-mark">É ÉCLAT</p><span>Configuration Studio</span></div><nav className="admin-view-tabs" aria-label="관리자 메뉴"><button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>추천 설정</button><button aria-current={view === 'treatments' ? 'page' : undefined} onClick={() => setView('treatments')}>시술·패키지</button><button aria-current={view === 'statistics' ? 'page' : undefined} onClick={() => setView('statistics')}>통계</button></nav>{view !== 'statistics' && <div className="admin-save"><span role="status">{status}</span>{view === 'settings' && <button className="test-config" onClick={() => setTesting(true)}>테스트 해보기</button>}<button onClick={save} disabled={saving}>초안 저장</button><button className="publish" onClick={publish} disabled={version === null || dirty || saving || publishIssues(config).length > 0}>게시</button></div>}<button className="admin-logout" onClick={() => void signOut()}>로그아웃</button></header>
     {view === 'statistics' ? <StatisticsDashboard config={config}/> : view === 'treatments' ? <TreatmentSettings config={config} onChange={changeConfig} upload={async (file: File, purpose: AssetPurpose) => (await uploadTreatmentImage(file, purpose)).publicUrl} setStatus={setStatus}/> : <>
-    <FlowEditor config={config} onChange={changeConfig} upload={(id, file) => void upload(id, file)} liveAnswers={liveAnswers}/>
+    <RecommendationEditor config={config} onChange={changeConfig} upload={(id, file) => void upload(id, file)} liveAnswers={liveAnswers}/>
     {testing && <RecommendationTester config={config} close={() => setTesting(false)} onAnswers={setLiveAnswers}/>}</>}
   </main>
 }
