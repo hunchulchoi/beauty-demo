@@ -37,4 +37,18 @@ describe('StatisticsDashboard', () => {
     await user.click(screen.getByRole('button', { name: '7일' }))
     expect(await screen.findByText('선택 데이터가 아직 없습니다.')).toBeVisible()
   })
+
+  it('normalizes multiple responses and highlights a selected chart segment', async () => {
+    const data = structuredClone(populated)
+    data.choices.concern = [{ id: 'lifting', count: 4, percentage: 100 }, { id: 'body', count: 2, percentage: 50 }]
+    fetchMock.mockResolvedValueOnce(Response.json(data))
+    const user = userEvent.setup()
+    render(<StatisticsDashboard config={defaultAppConfig}/>)
+    const choice = await screen.findByRole('button', { name: /리프팅.*4.*66.7%/ })
+    await user.click(choice)
+    expect(choice).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /바디.*2.*33.3%/ })).toBeVisible()
+    const chart = screen.getByRole('img', { name: defaultAppConfig.surveySteps[0].title.ko + ' 분포' })
+    expect(chart.querySelectorAll('circle')[1]).toHaveAttribute('opacity', '0.25')
+  })
 })
