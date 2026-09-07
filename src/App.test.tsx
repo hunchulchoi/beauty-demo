@@ -132,16 +132,16 @@ describe('consultation journey', () => {
     expect(screen.getByRole('button', { name: 'EN' })).toBeVisible()
   })
 
-  it('shows a localized demo notice and admin link beside the brand', async () => {
+  it('shows a localized demo notice without exposing administrator navigation', async () => {
     const user = userEvent.setup()
     render(<App />)
 
     expect(screen.getByText('클라이언트의 이해를 돕기 위한 데모 페이지입니다. 표시된 내용은 가상의 데이터입니다.')).toBeVisible()
-    expect(screen.getByRole('link', { name: '관리자' })).toHaveAttribute('href', '/admin')
+    expect(screen.queryByRole('link', { name: '관리자' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'English' }))
     expect(screen.getByText('This is a demonstration page for client review. All displayed content is fictional.')).toBeVisible()
-    expect(screen.getByRole('link', { name: '관리자' })).toHaveAttribute('href', '/admin')
+    expect(screen.queryByRole('link', { name: '관리자' })).not.toBeInTheDocument()
   })
 
   it('stores one anonymous treatment choice with the completed survey', async () => {

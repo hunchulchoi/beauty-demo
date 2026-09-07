@@ -1,7 +1,7 @@
 import IpadPreview from './IpadPreview'
 import { normalizeChoiceRankings } from './choice-rankings'
 import RecommendationEditor from './RecommendationEditor'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { defaultAppConfig, publishIssues, type AppConfig } from '../shared/app-config'
 import type { Answers } from '../types'
 import { loadAdminConfig, login, logout, publishAdminConfig, saveAdminConfig, uploadTreatmentImage, type AssetPurpose } from './api'
@@ -24,6 +24,11 @@ export default function AdminApp() {
   const [status, setStatus] = useState('')
   const [testing, setTesting] = useState(false)
   const [view, setView] = useState<'settings' | 'treatments' | 'statistics'>('settings')
+  useEffect(() => {
+    const returnToCustomer = () => { window.location.replace('/') }
+    window.addEventListener('popstate', returnToCustomer)
+    return () => window.removeEventListener('popstate', returnToCustomer)
+  }, [])
   const changeConfig = (next: AppConfig | ((current: AppConfig) => AppConfig)) => { setConfig(next); setDirty(true); setStatus('저장되지 않은 변경') }
 
   const submitLogin = async (event: React.FormEvent) => {

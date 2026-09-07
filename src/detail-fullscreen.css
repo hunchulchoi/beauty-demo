@@ -26,15 +26,20 @@
   box-shadow: 0 8px 24px rgb(39 34 29 / 20%);
 }
 
-.dialog-focus-guard {
-  position: fixed;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
+.detail--fullscreen .detail-jump-to-end {
+  position: absolute;
+  z-index: 3;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(72px, calc(env(safe-area-inset-right) + 72px));
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
   border: 0;
-  opacity: 0;
-  pointer-events: none;
+  border-radius: 50%;
+  background: rgb(248 245 240 / 92%);
+  color: #4a4037;
+  box-shadow: 0 8px 24px rgb(39 34 29 / 20%);
 }
 
 @media (max-width: 1024px) and (orientation: portrait), (max-width: 800px) {

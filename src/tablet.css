@@ -310,6 +310,19 @@ button:active,
   }
 }
 
+@media (min-width: 801px) and (orientation: landscape) {
+  .header-language-menu {
+    right: 0;
+    left: auto;
+    max-width: calc(100vw - 32px);
+  }
+
+  .header-language-menu button {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* Semantic color roles preserve the warm Éclat palette while meeting AA contrast. */
 :root {
   color-scheme: light;
