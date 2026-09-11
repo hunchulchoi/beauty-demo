@@ -506,7 +506,9 @@ body {
 
 .treatment-card.featured {
   display: grid;
-  grid-template-rows: minmax(240px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(280px, 1fr) auto;
+  min-height: 540px;
   overflow: hidden;
 }
 
@@ -515,6 +517,7 @@ body {
   inset: auto;
   grid-row: 1 / -1;
   grid-column: 1;
+  width: 100%;
   min-height: 0;
   height: 100%;
 }
@@ -524,11 +527,22 @@ body {
   z-index: 1;
   grid-row: 2;
   grid-column: 1;
+  justify-self: stretch;
   left: auto;
   right: auto;
   bottom: auto;
-  margin: 0 16px 16px;
-  max-width: calc(100% - 32px);
+  margin: 0 20px 20px;
+  max-width: none;
+  width: auto;
+  background: #f8f4ed;
+  padding: 28px;
+  border-radius: 22px;
+}
+
+.featured .treatment-copy,
+.featured .treatment-copy h2,
+.featured .price-row strong {
+  overflow-wrap: break-word;
 }
 
 @media (min-width: 801px) and (orientation: landscape) {

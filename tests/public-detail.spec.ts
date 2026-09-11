@@ -61,6 +61,34 @@ test('recommendation cards keep metadata and the detail CTA inside the card', as
   expect(clipped, JSON.stringify(clipped)).toEqual([])
 })
 
+test('featured recommendation overlay spans the card instead of a thin left column', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openResults(page)
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    const featured = await page.evaluate(() => {
+      const card = document.querySelector('.treatment-card.featured') as HTMLElement | null
+      const copy = card?.querySelector('.treatment-copy') as HTMLElement | null
+      const title = card?.querySelector('h2') as HTMLElement | null
+      const cta = card?.querySelector('.price-row button') as HTMLElement | null
+      if (!card || !copy || !title || !cta) return null
+      const cardBox = card.getBoundingClientRect()
+      const copyBox = copy.getBoundingClientRect()
+      const ctaBox = cta.getBoundingClientRect()
+      return {
+        copyRatio: copyBox.width / cardBox.width,
+        titleLines: title.getClientRects().length,
+        titleText: (title.textContent ?? '').trim(),
+        ctaInside: ctaBox.right <= cardBox.right + 1 && ctaBox.bottom <= cardBox.bottom + 1,
+      }
+    })
+    expect(featured, JSON.stringify({ viewport, featured })).not.toBeNull()
+    expect(featured!.copyRatio, JSON.stringify({ viewport, featured })).toBeGreaterThan(0.75)
+    expect(featured!.titleLines, JSON.stringify({ viewport, featured })).toBeLessThanOrEqual(2)
+    expect(featured!.ctaInside).toBe(true)
+  }
+})
+
 test('side recommendation cards keep a readable copy column on iPad landscape', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 })
   await openResults(page)
