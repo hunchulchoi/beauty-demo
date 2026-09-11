@@ -65,7 +65,8 @@ export default function App({ initialScreen, preview }: { initialScreen?: Screen
   useEffect(() => { document.documentElement.lang = locale }, [locale])
   useEffect(() => {
     if (screen === 'welcome') return
-    document.querySelector<HTMLElement>('main h1')?.focus()
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
   }, [screen, stepIndex, configReady])
   useEffect(() => {
     if (!preview && screen !== 'welcome') saveProgress(sessionStorage, { version: 2, locale, screen, stepIndex, answers, receipt: receipt ?? undefined, selectedTreatmentId: selectedTreatmentId ?? undefined })
@@ -96,11 +97,11 @@ export default function App({ initialScreen, preview }: { initialScreen?: Screen
       <h1 tabIndex={-1}>{tr(uiCopy.welcomeTitle, locale)}</h1><p className="lede">{tr(uiCopy.welcomeBody, locale)}</p>
       <div className="welcome-languages" aria-label={tr(uiCopy.languageTitle, locale)}>{locales.map(item => <button key={item.id} aria-label={item.nativeName} aria-pressed={locale === item.id} onClick={() => setLocale(item.id)}>{item.nativeName}</button>)}</div>
       <button className="primary" disabled={!configReady} onClick={() => { setStepIndex(0); setScreen('survey') }}>{tr(uiCopy.start, locale)} <i aria-hidden="true">→</i></button></section>
-    <aside className="welcome-art" aria-hidden="true"><div className="orb"/><p>PRIVATE<br/>AESTHETIC<br/>CONSULTATION</p><small>SEOUL · 2026</small></aside>
+      <aside className="welcome-art" aria-hidden="true"><div className="orb"/><p>{tr(uiCopy.welcomeArt, locale)}</p><small>{tr(uiCopy.welcomeLocation, locale)}</small></aside>
   </main>
 
   if (screen === 'language') return <main className="shell screen-enter"><DemoNotice/><Header/><section className="language-page">
-    <p className="eyebrow">WELCOME TO ÉCLAT</p><h1 tabIndex={-1}>{tr(uiCopy.languageTitle, locale)}</h1><p className="lede">{tr(uiCopy.languageBody, locale)}</p>
+    <p className="eyebrow">{tr(uiCopy.languageEyebrow, locale)}</p><h1 tabIndex={-1}>{tr(uiCopy.languageTitle, locale)}</h1><p className="lede">{tr(uiCopy.languageBody, locale)}</p>
     <div className="language-grid">{locales.map(item => <button key={item.id} aria-label={item.nativeName} disabled={!configReady} onClick={() => { setLocale(item.id); setStepIndex(0); setScreen('survey') }}><small>{item.label}</small><strong>{item.nativeName}</strong><i aria-hidden="true">↗</i></button>)}</div>
     <button className="text-button" onClick={() => setScreen('welcome')}>← {tr(uiCopy.back, locale)}</button>
   </section></main>

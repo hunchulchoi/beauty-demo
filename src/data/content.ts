@@ -11,7 +11,10 @@ export const locales = [
 
 export const uiCopy = {
   demoNotice: text('클라이언트의 이해를 돕기 위한 데모 페이지입니다. 표시된 내용은 가상의 데이터입니다.', 'This is a demonstration page for client review. All displayed content is fictional.', 'クライアント確認用のデモページです。表示内容はすべて架空のデータです。', '本页面仅用于客户演示，所显示内容均为虚构数据。'),
-  welcomeEyebrow: text('PRIVATE CONSULTATION', 'PRIVATE CONSULTATION', 'PRIVATE CONSULTATION', 'PRIVATE CONSULTATION'),
+  welcomeEyebrow: text('프라이빗 상담', 'Private consultation', 'プライベートカウンセリング', '私人咨询'),
+  welcomeArt: text('프라이빗\n에스테틱\n상담', 'PRIVATE\nAESTHETIC\nCONSULTATION', 'プライベート\n審美医療\nカウンセリング', '私人\n美学\n咨询'),
+  welcomeLocation: text('서울 · 2026', 'SEOUL · 2026', 'ソウル · 2026', '首尔 · 2026'),
+  languageEyebrow: text('에끌라에 오신 것을 환영합니다', 'Welcome to Éclat', 'エクラへようこそ', '欢迎来到 Éclat'),
   welcomeTitle: text('당신의 아름다움을\n더 섬세하게 바라봅니다', 'A closer look at\nyour natural beauty', 'あなたらしい美しさを\nより繊細に見つめます', '细致看见\n属于您的自然之美'),
   welcomeBody: text('몇 가지 질문을 통해 지금 가장 잘 맞는 시술을 안내해 드립니다.', 'A few thoughtful questions will guide you to treatments suited to you.', 'いくつかの質問から、今のあなたに合う施術をご案内します。', '通过几个简单问题，为您推荐更适合当下状态的项目。'),
   start: text('시작하기', 'Begin consultation', '相談を始める', '开始咨询'),
@@ -23,12 +26,12 @@ export const uiCopy = {
   selectionHint: text('하나 이상 선택해 주세요', 'Select at least one option', '1つ以上お選びください', '请至少选择一项'),
   selectionCount: text('{count}개 선택', '{count} selected', '{count}件選択', '已选择{count}项'),
   consultationProgress: text('상담 진행률', 'Consultation progress', '相談の進行状況', '咨询进度'),
-  resultsEyebrow: text('CURATED FOR YOU', 'CURATED FOR YOU', 'CURATED FOR YOU', 'CURATED FOR YOU'),
+  resultsEyebrow: text('맞춤 추천', 'Curated for you', 'あなたへのセレクション', '为您精选'),
   resultsTitle: text('당신을 위한 추천', 'Selected for you', 'あなたへのおすすめ', '为您甄选'),
   resultsBody: text('선택하신 관심사를 바탕으로 우선순위를 정했습니다. 상담 시 의료진과 함께 최종 계획을 확인해 주세요.', 'Prioritized from your selections. Confirm your final plan with the medical team.', '選択内容をもとに優先順位を整えました。最終プランは医療スタッフとご確認ください。', '已根据您的选择排序，请与医疗团队确认最终方案。'),
   viewDetail: text('상세 보기', 'View details', '詳しく見る', '查看详情'),
   viewCatalog: text('전체 메뉴 보기', 'Explore all treatments', '全メニューを見る', '查看全部项目'),
-  catalogEyebrow: text('TREATMENT COLLECTION', 'TREATMENT COLLECTION', 'TREATMENT COLLECTION', 'TREATMENT COLLECTION'),
+  catalogEyebrow: text('시술 컬렉션', 'Treatment collection', '施術コレクション', '项目系列'),
   catalogTitle: text('시술 메뉴', 'Treatment menu', '施術メニュー', '项目菜单'),
   catalogBody: text('카테고리별 시술과 패키지를 비교해 보세요.', 'Compare treatments and packages by category.', 'カテゴリー別に施術とプランをご覧ください。', '按分类比较项目与套餐。'),
   recommended: text('나를 위한 추천', 'Recommended for me', 'あなたへのおすすめ', '为您推荐'),
@@ -43,11 +46,11 @@ export const uiCopy = {
   consultationNote: text('표시 가격은 VAT 포함이며 개인 상태와 상담 결과에 따라 달라질 수 있습니다.', 'Prices include VAT and may vary following consultation.', '表示価格は税込みです。診察内容により変わる場合があります。', '所示价格含税，可能根据面诊结果有所调整。'),
   selectTreatment: text('이 시술 선택', 'Choose this treatment', 'この施術を選択', '选择此项目'),
   selectingTreatment: text('선택 저장 중…', 'Saving selection…', '選択を保存中…', '正在保存选择…'),
-  selectedTreatment: text('선택이 저장되었습니다', 'selection has been saved', 'の選択を保存しました', '已保存选择'),
+  selectedTreatment: text('선택이 저장되었습니다', 'has been saved', 'の選択を保存しました', '已保存选择'),
   replaceSelection: text('기존 선택을 이 시술로 변경할까요?', 'Replace your previous selection with this treatment?', '以前の選択をこの施術に変更しますか？', '要将之前的选择更改为此项目吗？'),
   selectionFailed: text('선택을 저장하지 못했습니다.', 'Could not save your selection.', '選択を保存できませんでした。', '未能保存选择。'),
   retry: text('다시 시도', 'Try again', 'もう一度試す', '重试'),
-  handoffEyebrow: text('CONSULTATION READY', 'CONSULTATION READY', 'CONSULTATION READY', 'CONSULTATION READY'),
+  handoffEyebrow: text('상담 준비 완료', 'Consultation ready', 'ご相談の準備ができました', '咨询已准备就绪'),
   consultationNumber: text('상담번호', 'Consultation number', '相談番号', '咨询编号'),
   passToStaff: text('상담 직원에게 iPad를 전달해 주세요', 'Please pass the iPad to a staff member', 'iPadを相談スタッフへお渡しください', '请将 iPad 交给咨询人员'),
   selectedTreatmentLabel: text('선택 시술', 'Selected treatment', '選択した施術', '已选项目'),
@@ -65,7 +68,7 @@ export const categoryLabels: Record<TreatmentCategory | 'all', LocalizedText> = 
 export const surveySteps: SurveyStep[] = [
   {
     id: 'concern',
-    eyebrow: text('STEP 01 · AREA OF INTEREST', 'STEP 01 · AREA OF INTEREST', 'STEP 01 · AREA OF INTEREST', 'STEP 01 · AREA OF INTEREST'),
+    eyebrow: text('관심 부위', 'Area of interest', '気になる部位', '关注部位'),
     title: text('오늘 가장 개선하고 싶은 부분은 무엇인가요?', 'What would you most like to improve today?', '今日、最も改善したいことは何ですか？', '今天您最希望改善哪方面？'),
     description: text('여러 항목을 선택할 수 있습니다.', 'You can choose more than one.', '複数お選びいただけます。', '可多选。'),
     choices: [
@@ -82,7 +85,7 @@ export const surveySteps: SurveyStep[] = [
   },
   {
     id: 'goal',
-    eyebrow: text('STEP 02 · DESIRED RESULT', 'STEP 02 · DESIRED RESULT', 'STEP 02 · DESIRED RESULT', 'STEP 02 · DESIRED RESULT'),
+    eyebrow: text('기대하는 변화', 'Desired result', '期待する変化', '期望效果'),
     title: text('어떤 변화를 기대하시나요?', 'What result are you hoping for?', 'どのような変化をご希望ですか？', '您期待怎样的改变？'),
     description: text('지금 가장 중요한 변화를 골라 주세요.', 'Choose the outcomes that matter most now.', '今、特に大切な変化をお選びください。', '请选择目前最看重的效果。'),
     choices: [

@@ -5,7 +5,7 @@ button {
 }
 
 .demo-notice {
-  position: fixed;
+  position: sticky;
   top: 0;
   left: 0;
   z-index: 70;
@@ -23,8 +23,19 @@ button {
   backdrop-filter: blur(12px);
 }
 
+.welcome .demo-notice {
+  position: fixed;
+}
+
 .shell {
-  padding-top: 34px;
+  padding-top: 0;
+}
+
+.survey-heading,
+.survey-heading h1,
+main h1 {
+  scroll-margin-top: 12px;
+  overflow: visible;
 }
 
 .welcome {
@@ -294,17 +305,46 @@ button:active,
   }
 }
 
-@media (max-height: 850px) and (orientation: landscape) {
-  .survey-actions {
-    position: sticky;
-    bottom: max(10px, env(safe-area-inset-bottom));
-    z-index: 40;
-    margin: 0 -12px;
-    padding: 10px 12px;
-    border-radius: 999px;
-    background: rgb(242 238 231 / 94%);
+@media (max-height: 1100px) {
+  :root {
+    --survey-footer-space: calc(108px + env(safe-area-inset-bottom));
   }
 
+  html {
+    scroll-padding-bottom: var(--survey-footer-space);
+  }
+
+  .survey-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    margin: 0 calc(-1 * clamp(28px, 6vw, 92px));
+    padding: 14px max(16px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    border-radius: 0;
+    background:
+      linear-gradient(180deg, rgb(242 238 231 / 0%) 0%, var(--color-paper) 36%),
+      var(--color-paper);
+    box-shadow: 0 -16px 28px rgb(242 238 231 / 88%);
+  }
+
+  .survey-actions span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  .choice-grid {
+    padding-bottom: var(--survey-footer-space);
+  }
+}
+
+@media (max-height: 850px) and (orientation: landscape) {
   .choice-card {
     min-height: 145px;
   }
@@ -313,10 +353,11 @@ button:active,
 /* Semantic color roles preserve the warm Éclat palette while meeting AA contrast. */
 :root {
   color-scheme: light;
+  --survey-footer-space: 0px;
   --color-ink: #241f1a;
   --color-paper: #f2eee7;
-  --color-muted: #65584c;
-  --color-subtle: #5f544a;
+  --color-muted: #4f453c;
+  --color-subtle: #4a4038;
   --color-accent: #6f523b;
   --color-focus: #765033;
 }
@@ -327,12 +368,15 @@ body {
 }
 
 .eyebrow,
+.lede,
 .survey-actions span,
 .detail dt,
 .note,
 .handoff-note,
 .consultation-number small,
-.price-row strong small {
+.price-row strong small,
+.treatment-copy > p,
+.demo-notice {
   color: var(--color-muted);
 }
 
@@ -357,6 +401,47 @@ main h1[tabindex="-1"]:focus {
 ::selection {
   background: #d8c1ad;
   color: var(--color-ink);
+}
+
+.survey-page,
+.choice-grid,
+.choice-card {
+  min-width: 0;
+}
+
+.choice-grid {
+  width: 100%;
+}
+
+.choice-card strong,
+.choice-card em {
+  overflow-wrap: anywhere;
+}
+
+html:not(:lang(ko)) {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+body {
+  overflow-x: clip;
+}
+
+.choice-card {
+  scroll-margin-bottom: calc(var(--survey-footer-space) + 12px);
+}
+
+@media (min-width: 801px) and (orientation: landscape) {
+  .choice-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
+@media (max-width: 800px) {
+  .choice-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 480px) {
@@ -387,4 +472,155 @@ main h1[tabindex="-1"]:focus {
   .price-row button {
     flex: 0 0 auto;
   }
+}
+
+.treatment-copy,
+.card-meta,
+.price-row {
+  min-width: 0;
+}
+
+.treatment-card > img {
+  min-width: 0;
+}
+
+.treatment-copy,
+.treatment-copy h2,
+.price-row strong {
+  overflow-wrap: anywhere;
+}
+
+.treatment-copy h2 {
+  line-height: 1.22;
+  font-size: clamp(22px, 2.6vw, 32px);
+}
+
+.card-meta {
+  flex-wrap: wrap;
+}
+
+.price-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.treatment-card.featured {
+  display: grid;
+  grid-template-rows: minmax(240px, 1fr) auto;
+  overflow: hidden;
+}
+
+.featured img {
+  position: relative;
+  inset: auto;
+  grid-row: 1 / -1;
+  grid-column: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.featured .treatment-copy {
+  position: relative;
+  z-index: 1;
+  grid-row: 2;
+  grid-column: 1;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  margin: 0 16px 16px;
+  max-width: calc(100% - 32px);
+}
+
+@media (min-width: 801px) and (orientation: landscape) {
+  .results-grid .treatment-card {
+    max-width: none;
+  }
+
+  .side-results {
+    grid-template-columns: 1fr;
+  }
+}
+
+.side-results .treatment-card {
+  grid-template-columns: minmax(132px, 36%) minmax(220px, 1fr);
+  align-items: stretch;
+}
+
+.side-results .treatment-card > img {
+  height: 100%;
+  min-height: 200px;
+}
+
+.side-results .treatment-copy {
+  background: #faf8f4;
+  padding: 22px 24px;
+}
+
+@media (max-width: 800px) {
+  .side-results .treatment-card {
+    grid-template-columns: 1fr;
+  }
+
+  .side-results .treatment-card > img {
+    height: 210px;
+    min-height: 210px;
+  }
+}
+
+.welcome-copy,
+.welcome-art {
+  min-width: 0;
+}
+
+.welcome-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.welcome-art p {
+  white-space: pre-line;
+}
+
+.welcome h1,
+.language-page h1,
+.survey-heading h1,
+.results-heading h1,
+.catalog-heading h1,
+.handoff-copy h1 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.22;
+  font-size: clamp(28px, 4.8vw, 72px);
+}
+
+:lang(en) .welcome h1,
+:lang(en) .language-page h1,
+:lang(en) .results-heading h1,
+:lang(en) .catalog-heading h1,
+:lang(en) .handoff-copy h1 {
+  font-size: clamp(26px, 4.3vw, 64px);
+  letter-spacing: -0.03em;
+  line-height: 1.16;
+}
+
+:lang(ja) .welcome h1,
+:lang(ja) .language-page h1,
+:lang(ja) .survey-heading h1,
+:lang(ja) .results-heading h1,
+:lang(ja) .catalog-heading h1,
+:lang(ja) .handoff-copy h1 {
+  font-size: clamp(26px, 4vw, 60px);
+  line-height: 1.32;
+  letter-spacing: -0.02em;
+}
+
+:lang(zh) .welcome h1,
+:lang(zh) .language-page h1,
+:lang(zh) .survey-heading h1,
+:lang(zh) .results-heading h1,
+:lang(zh) .catalog-heading h1,
+:lang(zh) .handoff-copy h1 {
+  font-size: clamp(28px, 4.4vw, 66px);
+  letter-spacing: 0;
+  line-height: 1.28;
 }

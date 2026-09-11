@@ -132,6 +132,19 @@ describe('consultation journey', () => {
     expect(screen.getByRole('button', { name: 'EN' })).toBeVisible()
   })
 
+  it('localizes customer eyebrows instead of leaving English lockups', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(screen.getByText('프라이빗 상담')).toBeVisible()
+    expect(screen.queryByText('PRIVATE CONSULTATION')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '日本語' }))
+    expect(screen.getByText('プライベートカウンセリング')).toBeVisible()
+    expect(screen.queryByText('PRIVATE CONSULTATION')).not.toBeInTheDocument()
+    expect(screen.queryByText('WELCOME TO ÉCLAT')).not.toBeInTheDocument()
+  })
+
   it('shows a localized demo notice and admin link beside the brand', async () => {
     const user = userEvent.setup()
     render(<App />)
