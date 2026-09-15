@@ -97,7 +97,7 @@ export default function App({ initialScreen, preview }: { initialScreen?: Screen
       <h1 tabIndex={-1}>{tr(uiCopy.welcomeTitle, locale)}</h1><p className="lede">{tr(uiCopy.welcomeBody, locale)}</p>
       <div className="welcome-languages" aria-label={tr(uiCopy.languageTitle, locale)}>{locales.map(item => <button key={item.id} aria-label={item.nativeName} aria-pressed={locale === item.id} onClick={() => setLocale(item.id)}>{item.nativeName}</button>)}</div>
       <button className="primary" disabled={!configReady} onClick={() => { setStepIndex(0); setScreen('survey') }}>{tr(uiCopy.start, locale)} <i aria-hidden="true">→</i></button></section>
-      <aside className="welcome-art" aria-hidden="true"><div className="orb"/><p>{tr(uiCopy.welcomeArt, locale)}</p><small>{tr(uiCopy.welcomeLocation, locale)}</small></aside>
+      <aside className="welcome-art" aria-hidden="true"><div className="orb"/><p>{uiCopy.welcomeArt.en}</p><small>{uiCopy.welcomeLocation.en}</small></aside>
   </main>
 
   if (screen === 'language') return <main className="shell screen-enter"><DemoNotice/><Header/><section className="language-page">
