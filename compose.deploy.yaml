@@ -1,0 +1,79 @@
+# devfor.link 배포용 (Portainer Git 스택) — eclat-demo.devfor.link
+# 로컬 실행은 compose.yaml + .env 사용.
+#
+# Portainer Environment variables — 필수:
+#   DATABASE_URL / S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY
+#   ADMIN_PASSWORD / ADMIN_SESSION_SECRET / OPENAI_API_KEY / OPENAI_MODEL
+# 선택(기본값): S3_ENDPOINT=http://minio:9000, S3_PUBLIC_URL=http://s3.devfor.link,
+#   S3_BUCKET=eclat-demo, S3_REGION, S3_FORCE_PATH_STYLE,
+#   OPENAI_BASE_URL=http://host.docker.internal:8085/v1, OPENAI_TIMEOUT_MS,
+#   CONSULTATION_NUMBER_SECRET, TRAEFIK_NETWORK / POSTGRES_NETWORK / MINIO_NETWORK
+
+services:
+  web:
+    build:
+      context: .
+    restart: "no"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - default
+      - traefik
+    labels:
+      - sablier.enable=true
+      - sablier.group=eclat-demo
+      - traefik.enable=true
+      - traefik.docker.allownonrunning=true
+      - traefik.docker.network=traefik_default
+      - traefik.http.routers.eclat-demo.rule=Host(`eclat-demo.devfor.link`)
+      - traefik.http.routers.eclat-demo.entrypoints=web,websecure
+      - traefik.http.routers.eclat-demo.tls=true
+      - traefik.http.routers.eclat-demo.tls.certresolver=letsencrypt
+      - traefik.http.routers.eclat-demo.service=eclat-demo
+      - traefik.http.routers.eclat-demo.middlewares=crowdsec-bouncer@file,global-ratelimit@file,sablier-eclat-demo@file
+      - traefik.http.services.eclat-demo.loadbalancer.server.port=80
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: "no"
+    environment:
+      CONTAINERIZED: "true"
+      PUBLIC_ORIGIN: https://eclat-demo.devfor.link
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL required}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://s3.devfor.link}
+      S3_BUCKET: ${S3_BUCKET:-eclat-demo}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID required}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY required}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD required}
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:?ADMIN_SESSION_SECRET required}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-http://host.docker.internal:8085/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?OPENAI_API_KEY required}
+      OPENAI_MODEL: ${OPENAI_MODEL:?OPENAI_MODEL required}
+      OPENAI_TIMEOUT_MS: ${OPENAI_TIMEOUT_MS:-15000}
+      CONSULTATION_NUMBER_SECRET: ${CONSULTATION_NUMBER_SECRET:-}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks:
+      - default
+      - postgres
+      - minio
+    labels:
+      - sablier.enable=true
+      - sablier.group=eclat-demo
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik_default}
+  postgres:
+    external: true
+    name: ${POSTGRES_NETWORK:-postgres_default}
+  minio:
+    external: true
+    name: ${MINIO_NETWORK:-minio_default}
