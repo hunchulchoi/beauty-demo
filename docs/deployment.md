@@ -102,3 +102,8 @@ docker logs sablier --since 10m | grep eclat       # wake/stop 로그
 ## 2026-10-26 Node.js 보안 패치
 
 프런트 빌드와 API 빌드·실행의 Node.js 기반 이미지를 `22.23.4-alpine`으로 고정했다. 프런트 실행 이미지는 기존 Nginx를 사용하며, 제품 코드와 데이터베이스는 변경하지 않는다. 운영 `compose.deploy.yaml` 재빌드 후 API `/api/health`와 실제 Node 버전을 확인한다.
+
+
+### 2026-10-26 추가 의존성 보안 패치
+
+기존 호환 범위의 운영 의존성 보안 패치(body-parser, multer, proxy-addr, source-map-js, zod)를 반영하고 Vite 8.3.5, Vitest 4.1.12 및 undici 보안 패치를 잠금 파일에 고정했다. npm audit 전체(개발 의존성 포함) 0건을 확인했다. 실제 이미지 빌드·기동은 Portainer 재배포 후 확인한다.
