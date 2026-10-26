@@ -97,3 +97,8 @@ docker logs sablier --since 10m | grep eclat       # wake/stop 로그
 5. 태그 push 후 배포 안 되면 → Forgejo webhook 전달 내역,
    `conf/traefik/logs/access.log`의 `stacks/webhooks` 204 여부,
    `docker logs portainer` 확인
+
+
+## 2026-10-26 Node.js 보안 패치
+
+프런트 빌드와 API 빌드·실행의 Node.js 기반 이미지를 `22.23.4-alpine`으로 고정했다. 프런트 실행 이미지는 기존 Nginx를 사용하며, 제품 코드와 데이터베이스는 변경하지 않는다. 운영 `compose.deploy.yaml` 재빌드 후 API `/api/health`와 실제 Node 버전을 확인한다.
